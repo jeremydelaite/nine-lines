@@ -621,7 +621,7 @@ function updateBirds(dt) {
 }
 
 // ===== cycle jour / nuit =====
-// cycle : crépuscule → nuit → aube → jour → crépuscule (la partie démarre le matin). dayAmt / nightAmt servent aussi aux ambiances sonores.
+// cycle : crépuscule → nuit → aube → jour → crépuscule (l'heure de départ se choisit dans les options). dayAmt / nightAmt servent aussi aux ambiances sonores.
 const DAY_LEN = 480; // 8 minutes pour un cycle jour/nuit complet
 const KEYS = [ // [moment du cycle, heure affichée par l'horloge, ambiance]
   [0, 18, 'dusk'], [.1, 21, 'night'], [.4, 28, 'night'], [.52, 30.5, 'dawn'], [.62, 33, 'day'], [.88, 41, 'day'], [1, 42, 'dusk'],
@@ -633,7 +633,7 @@ const LOOK = {
   day: { hs: '#d8e6ff', hg: '#6f6478', top: '#3c78d8', fog: '#b9d4f2', sun: [.4, .62, .55], sunCol: '#fffbe8', glow: '#ffe8b0', lum: 1.22, night: 0, stars: 0, hemi: 1.1, dl: 1.8, dlc: '#fff1dc' },
 };
 for (const k in LOOK) { const L = LOOK[k]; for (const c of ['top', 'fog', 'sunCol', 'glow', 'dlc']) L[c] = new THREE.Color(L[c]); L.sun = new V3(...L.sun).normalize(); }
-let dayPh = .64, dayAmt = 1, nightAmt = 0, clockH = 9.5; // la partie commence en pleine journée (vers 9 h 30)
+let dayPh = HEURES[settings.heure], dayAmt = 1, nightAmt = 0, clockH = 9.5; // la partie commence à l'heure choisie dans les options
 const smooth = x => x * x * (3 - 2 * x), sunTmp = new V3();
 const hemiS = new THREE.Color(), hemiT = new THREE.Color();
 function updateDayNight(dt) {

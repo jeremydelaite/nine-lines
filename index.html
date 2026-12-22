@@ -47,7 +47,7 @@ button:active{transform:translate(3px,3px);box-shadow:3px 3px 0 var(--ink)}
 button:focus-visible{outline:3px solid var(--cyan);outline-offset:4px}
 #menu{overflow-y:auto}
 .panel{margin:auto}
-.opts{margin:22px auto 0;width:min(440px,100%);background:#fff;color:var(--ink);border:4px solid var(--ink);box-shadow:6px 6px 0 var(--ink);padding:10px 16px;display:grid;gap:4px;text-align:left}
+.opts{margin:12px auto 0;width:min(520px,100%);background:#fff;color:var(--ink);border:4px solid var(--ink);box-shadow:6px 6px 0 var(--ink);padding:10px 16px;display:grid;gap:4px;text-align:left}
 .row{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}
 .row label,.row .lb{font-weight:600;font-size:15px;flex:1 1 150px}
 input[type=range]{flex:1 1 130px;height:44px;margin:0;accent-color:var(--pink);cursor:pointer}
@@ -99,7 +99,7 @@ button.mb{width:min(340px,82vw);margin:0;padding:12px 20px 9px}
 button.mb.alt{font-size:26px;background:#fff;color:var(--ink);padding:9px 20px 6px}
 button.mb.alt:hover{background:#ffe9f1}
 button.mb.first{font-size:40px}
-.sub{margin:4px auto 18px}
+.sub{margin:4px auto 16px}
 #back{margin-top:4px}
 #gate{position:fixed;inset:0;display:grid;place-items:center;text-align:center;cursor:pointer;background:radial-gradient(circle at 50% 40%,rgba(29,20,80,.2),rgba(20,10,38,.8))}
 #gate[hidden]{display:none}
@@ -161,6 +161,15 @@ button.mb.first{font-size:40px}
         </div>
       </div>
       <div class="row">
+        <span class="lb" id="lHeure">Heure de départ</span>
+        <div class="seg" role="group" aria-labelledby="lHeure">
+          <button type="button" id="hAube" aria-pressed="false">Aube</button>
+          <button type="button" id="hJour" aria-pressed="true">Jour</button>
+          <button type="button" id="hSoir" aria-pressed="false">Soir</button>
+          <button type="button" id="hNuit" aria-pressed="false">Nuit</button>
+        </div>
+      </div>
+      <div class="row">
         <label for="music" id="lMusic">Musique</label>
         <input type="range" id="music" min="0" max="1" step="0.05" value="0.6">
         <output id="musicV" for="music">60 %</output>
@@ -207,7 +216,7 @@ const TXT = {
     sub: n => `Traverse la ville au bout de ta laine et attrape les ${n} anneaux le plus vite possible.`,
     play: 'Jouer', resume: 'Reprendre', again: 'Rejouer', pause: 'Pause', bravo: 'Bravo !',
     pauseSub: (g, n, t) => `Anneaux ${g} / ${n} · chrono ${t}.`, endSub: (n, t) => `Les ${n} anneaux en ${t}.`,
-    best: 'Meilleur temps : ', rings: 'Anneaux', sens: 'Sensibilité de la souris', cam: 'Distance de la caméra', camV: ['Proche', 'Normale', 'Lointaine'], lang: 'Langue', music: 'Musique', sfx: 'Effets sonores',
+    best: 'Meilleur temps : ', rings: 'Anneaux', sens: 'Sensibilité de la souris', cam: 'Distance de la caméra', camV: ['Proche', 'Normale', 'Lointaine'], heure: 'Heure de départ', heureV: ['Aube', 'Jour', 'Soir', 'Nuit'], lang: 'Langue', music: 'Musique', sfx: 'Effets sonores',
     edgeBridge: 'Pont fermé : la course se joue sur l\'île !', edge: 'Bord de l\'île : demi-tour !',
     noBuilding: 'Aucun immeuble à portée', onlyBelow: 'Rien où s\'accrocher au-dessus', tooLow: 'Point d\'accroche trop bas', aimZip: 'Vise un immeuble',
     newRun: 'Nouvelle course', spin: 'VRILLE!', slideFx: 'GLISSE!', done: 'FINI !',
@@ -228,7 +237,7 @@ const TXT = {
     sub: n => `Swing across the city on your yarn and grab all ${n} rings as fast as you can.`,
     play: 'Play', resume: 'Resume', again: 'Play again', pause: 'Paused', bravo: 'Well done!',
     pauseSub: (g, n, t) => `Rings ${g} / ${n} · time ${t}.`, endSub: (n, t) => `All ${n} rings in ${t}.`,
-    best: 'Best time: ', rings: 'Rings', sens: 'Mouse sensitivity', cam: 'Camera distance', camV: ['Close', 'Normal', 'Far'], lang: 'Language', music: 'Music', sfx: 'Sound effects',
+    best: 'Best time: ', rings: 'Rings', sens: 'Mouse sensitivity', cam: 'Camera distance', camV: ['Close', 'Normal', 'Far'], heure: 'Starting time', heureV: ['Dawn', 'Day', 'Evening', 'Night'], lang: 'Language', music: 'Music', sfx: 'Sound effects',
     edgeBridge: 'Bridge closed: the race stays on the island!', edge: 'Edge of the island: turn back!',
     noBuilding: 'No building in reach', onlyBelow: 'Nothing to grab above', tooLow: 'Anchor point too low', aimZip: 'Aim at a building',
     newRun: 'New run', spin: 'SPIN!', slideFx: 'SLIDE!', done: 'DONE!',
@@ -245,12 +254,14 @@ const TXT = {
   }
 };
 const CAM_K = { pres: .75, norm: 1, loin: 1.6 }; // distance de la caméra : proche, normale, lointaine
-const settings = { sens: 1, cam: 'norm', music: .6, sfx: .8, lang: (navigator.language || 'fr').toLowerCase().startsWith('fr') ? 'fr' : 'en' };
+const HEURES = { aube: .5, jour: .64, soir: .94, nuit: .12 }; // heure de départ : moment du cycle jour / nuit (DAY_LEN)
+const settings = { sens: 1, cam: 'norm', heure: 'jour', music: .6, sfx: .8, lang: (navigator.language || 'fr').toLowerCase().startsWith('fr') ? 'fr' : 'en' };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('hv-settings') || '{}')); } catch (e) {}
 if (!TXT[settings.lang]) settings.lang = 'fr';
 settings.sens = Math.min(3, Math.max(.2, +settings.sens || 1));
 for (const k of ['music', 'sfx']) settings[k] = Math.min(1, Math.max(0, isFinite(+settings[k]) ? +settings[k] : .7));
 if (!Object.hasOwn(CAM_K, settings.cam)) settings.cam = 'norm';
+if (!Object.hasOwn(HEURES, settings.heure)) settings.heure = 'jour';
 const tr = () => TXT[settings.lang];
 const saveSettings = () => { try { localStorage.setItem('hv-settings', JSON.stringify(settings)); } catch (e) {} };
 
@@ -1358,7 +1369,7 @@ function updateBirds(dt) {
 }
 
 // ===== cycle jour / nuit =====
-// cycle : crépuscule → nuit → aube → jour → crépuscule (la partie démarre le matin). dayAmt / nightAmt servent aussi aux ambiances sonores.
+// cycle : crépuscule → nuit → aube → jour → crépuscule (l'heure de départ se choisit dans les options). dayAmt / nightAmt servent aussi aux ambiances sonores.
 const DAY_LEN = 480; // 8 minutes pour un cycle jour/nuit complet
 const KEYS = [ // [moment du cycle, heure affichée par l'horloge, ambiance]
   [0, 18, 'dusk'], [.1, 21, 'night'], [.4, 28, 'night'], [.52, 30.5, 'dawn'], [.62, 33, 'day'], [.88, 41, 'day'], [1, 42, 'dusk'],
@@ -1370,7 +1381,7 @@ const LOOK = {
   day: { hs: '#d8e6ff', hg: '#6f6478', top: '#3c78d8', fog: '#b9d4f2', sun: [.4, .62, .55], sunCol: '#fffbe8', glow: '#ffe8b0', lum: 1.22, night: 0, stars: 0, hemi: 1.1, dl: 1.8, dlc: '#fff1dc' },
 };
 for (const k in LOOK) { const L = LOOK[k]; for (const c of ['top', 'fog', 'sunCol', 'glow', 'dlc']) L[c] = new THREE.Color(L[c]); L.sun = new V3(...L.sun).normalize(); }
-let dayPh = .64, dayAmt = 1, nightAmt = 0, clockH = 9.5; // la partie commence en pleine journée (vers 9 h 30)
+let dayPh = HEURES[settings.heure], dayAmt = 1, nightAmt = 0, clockH = 9.5; // la partie commence à l'heure choisie dans les options
 const smooth = x => x * x * (3 - 2 * x), sunTmp = new V3();
 const hemiS = new THREE.Color(), hemiT = new THREE.Color();
 function updateDayNight(dt) {
@@ -4268,7 +4279,7 @@ function showMenu(kind) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'mb' + (cls ? ' ' + cls : ' alt'); b.textContent = label;
     b.addEventListener('click', () => { audioInit(); fn(); }); nav.appendChild(b);
   });
-  nav.hidden = !!menuSub; $('pKeys').hidden = menuSub !== 'keys'; $('pOpts').hidden = menuSub !== 'opts'; $('pSucc').hidden = menuSub !== 'succ'; if (menuSub === 'succ') succMenu(); $('back').hidden = !menuSub;
+  nav.hidden = $('mSub').hidden = !!menuSub; $('pKeys').hidden = menuSub !== 'keys'; $('pOpts').hidden = menuSub !== 'opts'; $('pSucc').hidden = menuSub !== 'succ'; if (menuSub === 'succ') succMenu(); $('back').hidden = !menuSub;
   $('back').textContent = L.back;
   $('best').textContent = best ? L.best + fmt(best) : '';
   if (!menuSub) nav.firstChild?.focus({ preventScroll: true });
@@ -4278,6 +4289,7 @@ $('back').addEventListener('click', () => { menuSub = null; showMenu(mode); });
 function resetRun() {
   p.copy(START); v.set(0, 0, 0); sliding = false; cling = false; anchor = null; sling = null; ledge = null; rideLast = null; zipHit = null; started = false; runT = 0; got = 0;
   for (const r of rings) { r.got = false; r.m.visible = true; }
+  dayPh = HEURES[settings.heure];
 }
 
 // ---------- réglages : sensibilité de la souris, langue ----------
@@ -4285,6 +4297,11 @@ const CAM_BTN = [['camPres', 'pres'], ['camNorm', 'norm'], ['camLoin', 'loin']];
 function showCam() { for (const [id, k] of CAM_BTN) $(id).setAttribute('aria-pressed', settings.cam === k); }
 for (const [id, k] of CAM_BTN) $(id).addEventListener('click', () => { settings.cam = k; showCam(); saveSettings(); });
 showCam();
+// heure de départ : appliquée tout de suite, puis à chaque nouvelle course
+const HEURE_BTN = [['hAube', 'aube'], ['hJour', 'jour'], ['hSoir', 'soir'], ['hNuit', 'nuit']];
+function showHeure() { for (const [id, k] of HEURE_BTN) $(id).setAttribute('aria-pressed', settings.heure === k); }
+for (const [id, k] of HEURE_BTN) $(id).addEventListener('click', () => { settings.heure = k; dayPh = HEURES[k]; figeN = 0; showHeure(); saveSettings(); }); // (figeN : en pause, l'image est refaite)
+showHeure();
 function applyLang() {
   const L = tr();
   document.documentElement.lang = settings.lang;
@@ -4293,6 +4310,7 @@ function applyLang() {
   $('gateTxt').textContent = L.gate;
   $('lSens').textContent = L.sens; $('lLang').textContent = L.lang; $('lMusic').textContent = L.music; $('lSfx').textContent = L.sfx;
   $('lCam').textContent = L.cam; CAM_BTN.forEach(([id], i) => { $(id).textContent = L.camV[i]; });
+  $('lHeure').textContent = L.heure; HEURE_BTN.forEach(([id], i) => { $(id).textContent = L.heureV[i]; });
   $('langFr').setAttribute('aria-pressed', settings.lang === 'fr'); $('langEn').setAttribute('aria-pressed', settings.lang === 'en');
   if (mode !== 'play') showMenu(mode);
 }

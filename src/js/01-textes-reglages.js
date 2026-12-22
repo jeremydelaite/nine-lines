@@ -9,7 +9,7 @@ const TXT = {
     sub: n => `Traverse la ville au bout de ta laine et attrape les ${n} anneaux le plus vite possible.`,
     play: 'Jouer', resume: 'Reprendre', again: 'Rejouer', pause: 'Pause', bravo: 'Bravo !',
     pauseSub: (g, n, t) => `Anneaux ${g} / ${n} · chrono ${t}.`, endSub: (n, t) => `Les ${n} anneaux en ${t}.`,
-    best: 'Meilleur temps : ', rings: 'Anneaux', sens: 'Sensibilité de la souris', cam: 'Distance de la caméra', camV: ['Proche', 'Normale', 'Lointaine'], lang: 'Langue', music: 'Musique', sfx: 'Effets sonores',
+    best: 'Meilleur temps : ', rings: 'Anneaux', sens: 'Sensibilité de la souris', cam: 'Distance de la caméra', camV: ['Proche', 'Normale', 'Lointaine'], heure: 'Heure de départ', heureV: ['Aube', 'Jour', 'Soir', 'Nuit'], lang: 'Langue', music: 'Musique', sfx: 'Effets sonores',
     edgeBridge: 'Pont fermé : la course se joue sur l\'île !', edge: 'Bord de l\'île : demi-tour !',
     noBuilding: 'Aucun immeuble à portée', onlyBelow: 'Rien où s\'accrocher au-dessus', tooLow: 'Point d\'accroche trop bas', aimZip: 'Vise un immeuble',
     newRun: 'Nouvelle course', spin: 'VRILLE!', slideFx: 'GLISSE!', done: 'FINI !',
@@ -30,7 +30,7 @@ const TXT = {
     sub: n => `Swing across the city on your yarn and grab all ${n} rings as fast as you can.`,
     play: 'Play', resume: 'Resume', again: 'Play again', pause: 'Paused', bravo: 'Well done!',
     pauseSub: (g, n, t) => `Rings ${g} / ${n} · time ${t}.`, endSub: (n, t) => `All ${n} rings in ${t}.`,
-    best: 'Best time: ', rings: 'Rings', sens: 'Mouse sensitivity', cam: 'Camera distance', camV: ['Close', 'Normal', 'Far'], lang: 'Language', music: 'Music', sfx: 'Sound effects',
+    best: 'Best time: ', rings: 'Rings', sens: 'Mouse sensitivity', cam: 'Camera distance', camV: ['Close', 'Normal', 'Far'], heure: 'Starting time', heureV: ['Dawn', 'Day', 'Evening', 'Night'], lang: 'Language', music: 'Music', sfx: 'Sound effects',
     edgeBridge: 'Bridge closed: the race stays on the island!', edge: 'Edge of the island: turn back!',
     noBuilding: 'No building in reach', onlyBelow: 'Nothing to grab above', tooLow: 'Anchor point too low', aimZip: 'Aim at a building',
     newRun: 'New run', spin: 'SPIN!', slideFx: 'SLIDE!', done: 'DONE!',
@@ -47,12 +47,14 @@ const TXT = {
   }
 };
 const CAM_K = { pres: .75, norm: 1, loin: 1.6 }; // distance de la caméra : proche, normale, lointaine
-const settings = { sens: 1, cam: 'norm', music: .6, sfx: .8, lang: (navigator.language || 'fr').toLowerCase().startsWith('fr') ? 'fr' : 'en' };
+const HEURES = { aube: .5, jour: .64, soir: .94, nuit: .12 }; // heure de départ : moment du cycle jour / nuit (DAY_LEN)
+const settings = { sens: 1, cam: 'norm', heure: 'jour', music: .6, sfx: .8, lang: (navigator.language || 'fr').toLowerCase().startsWith('fr') ? 'fr' : 'en' };
 try { Object.assign(settings, JSON.parse(localStorage.getItem('hv-settings') || '{}')); } catch (e) {}
 if (!TXT[settings.lang]) settings.lang = 'fr';
 settings.sens = Math.min(3, Math.max(.2, +settings.sens || 1));
 for (const k of ['music', 'sfx']) settings[k] = Math.min(1, Math.max(0, isFinite(+settings[k]) ? +settings[k] : .7));
 if (!Object.hasOwn(CAM_K, settings.cam)) settings.cam = 'norm';
+if (!Object.hasOwn(HEURES, settings.heure)) settings.heure = 'jour';
 const tr = () => TXT[settings.lang];
 const saveSettings = () => { try { localStorage.setItem('hv-settings', JSON.stringify(settings)); } catch (e) {} };
 

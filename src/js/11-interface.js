@@ -42,7 +42,7 @@ function showMenu(kind) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'mb' + (cls ? ' ' + cls : ' alt'); b.textContent = label;
     b.addEventListener('click', () => { audioInit(); fn(); }); nav.appendChild(b);
   });
-  nav.hidden = !!menuSub; $('pKeys').hidden = menuSub !== 'keys'; $('pOpts').hidden = menuSub !== 'opts'; $('pSucc').hidden = menuSub !== 'succ'; if (menuSub === 'succ') succMenu(); $('back').hidden = !menuSub;
+  nav.hidden = $('mSub').hidden = !!menuSub; $('pKeys').hidden = menuSub !== 'keys'; $('pOpts').hidden = menuSub !== 'opts'; $('pSucc').hidden = menuSub !== 'succ'; if (menuSub === 'succ') succMenu(); $('back').hidden = !menuSub;
   $('back').textContent = L.back;
   $('best').textContent = best ? L.best + fmt(best) : '';
   if (!menuSub) nav.firstChild?.focus({ preventScroll: true });
@@ -52,6 +52,7 @@ $('back').addEventListener('click', () => { menuSub = null; showMenu(mode); });
 function resetRun() {
   p.copy(START); v.set(0, 0, 0); sliding = false; cling = false; anchor = null; sling = null; ledge = null; rideLast = null; zipHit = null; started = false; runT = 0; got = 0;
   for (const r of rings) { r.got = false; r.m.visible = true; }
+  dayPh = HEURES[settings.heure];
 }
 
 // ---------- réglages : sensibilité de la souris, langue ----------
@@ -59,6 +60,11 @@ const CAM_BTN = [['camPres', 'pres'], ['camNorm', 'norm'], ['camLoin', 'loin']];
 function showCam() { for (const [id, k] of CAM_BTN) $(id).setAttribute('aria-pressed', settings.cam === k); }
 for (const [id, k] of CAM_BTN) $(id).addEventListener('click', () => { settings.cam = k; showCam(); saveSettings(); });
 showCam();
+// heure de départ : appliquée tout de suite, puis à chaque nouvelle course
+const HEURE_BTN = [['hAube', 'aube'], ['hJour', 'jour'], ['hSoir', 'soir'], ['hNuit', 'nuit']];
+function showHeure() { for (const [id, k] of HEURE_BTN) $(id).setAttribute('aria-pressed', settings.heure === k); }
+for (const [id, k] of HEURE_BTN) $(id).addEventListener('click', () => { settings.heure = k; dayPh = HEURES[k]; figeN = 0; showHeure(); saveSettings(); }); // (figeN : en pause, l'image est refaite)
+showHeure();
 function applyLang() {
   const L = tr();
   document.documentElement.lang = settings.lang;
@@ -67,6 +73,7 @@ function applyLang() {
   $('gateTxt').textContent = L.gate;
   $('lSens').textContent = L.sens; $('lLang').textContent = L.lang; $('lMusic').textContent = L.music; $('lSfx').textContent = L.sfx;
   $('lCam').textContent = L.cam; CAM_BTN.forEach(([id], i) => { $(id).textContent = L.camV[i]; });
+  $('lHeure').textContent = L.heure; HEURE_BTN.forEach(([id], i) => { $(id).textContent = L.heureV[i]; });
   $('langFr').setAttribute('aria-pressed', settings.lang === 'fr'); $('langEn').setAttribute('aria-pressed', settings.lang === 'en');
   if (mode !== 'play') showMenu(mode);
 }

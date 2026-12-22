@@ -75,7 +75,7 @@ Le jeu est **jouable du début à la fin** et encore en développement.
 
 - Les déplacements : balancement, coup de laine, escalade, course sur les murs, glissade, saltos et vrilles.
 - Une ville sur une île : métro aérien, circulation, passants, parc, chantier avec grue, bateaux, dirigeable.
-- Le cycle jour et nuit, avec ses lumières et ses sons.
+- Le cycle jour et nuit, avec ses lumières et ses sons, et l'heure de départ au choix.
 - Un chat animé : allures, poses en l'air, mimiques, queue et oreilles qui réagissent au mouvement.
 - La course aux 30 anneaux avec chronomètre et meilleur temps, la balade libre et le tutoriel.
 - 18 succès à débloquer : passer dans l'Anneau d'Or du parc, voyager sur le toit du métro, enchaîner 10 balancements…
@@ -84,7 +84,6 @@ Le jeu est **jouable du début à la fin** et encore en développement.
 **Prévu**
 
 - 🚶 De nouveaux **passants** en 3D, plus détaillés.
-- 🌅 Le choix de l'**heure de départ** dans le menu.
 - 🪶 Une page **plus légère** à charger.
 
 Le suivi détaillé est dans [la feuille de route](docs/feuille-de-route.md).
