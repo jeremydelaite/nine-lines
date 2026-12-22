@@ -84,7 +84,6 @@ Le jeu est **jouable du début à la fin** et encore en développement.
 **Prévu**
 
 - 🚶 De nouveaux **passants** en 3D, plus détaillés.
-- 🪶 Une page **plus légère** à charger.
 
 Le suivi détaillé est dans [la feuille de route](docs/feuille-de-route.md).
 
@@ -111,7 +110,7 @@ Les fichiers de `src/js/` sont assemblés dans l'ordre de leur numéro et partag
 | `01` – `02` | textes, réglages, outils communs |
 | `03`, `03b` | la ville, le parc, les monuments, la circulation, le cycle jour et nuit |
 | `04` | formes simples du héros, qui pilotent le modèle 3D |
-| `04a` | données du modèle 3D (fichier généré) |
+| `04a`, `04a2` | données compressées du modèle 3D (fichier généré), et leur lecture |
 | `04b` – `04e` | le chat : poses, allures, mimiques, figures |
 | `05`, `06` | anneaux, rendu bande dessinée |
 | `07`, `07b` | bruitages (fichiers générés) |

@@ -1,4 +1,4 @@
-"""Refait le poids du contour noir de la tête dans src/js/04a-chat-donnees.js (à relancer après outils/chat-modele.py).
+"""Refait le poids du contour noir de la tête dans ref/chat-donnees-completes.js (à relancer après outils/chat-modele.py, puis outils/alleger-chat.py).
 
 Les moustaches et les poils des sourcils sont des brins très denses en points ; la peau autour est clairsemée. Le premier
 tri laissait des brins à moitié entourés (taches noires) et trouait le contour de la peau (bord déchiqueté de profil).
@@ -8,7 +8,7 @@ import base64, io, json, os, sys
 import numpy as np
 
 SEUIL = 14  # voisins à partir desquels un point est sur un brin
-F = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'src', 'js', '04a-chat-donnees.js')
+F = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'ref', 'chat-donnees-completes.js')
 s = io.open(F, encoding='utf-8', newline='').read()
 D, _ = json.JSONDecoder().raw_decode(s[s.index('const CHAT_MODELE = ') + 20:])
 lire = lambda k, t: np.frombuffer(base64.b64decode(D[k]), t)

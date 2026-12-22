@@ -4,11 +4,10 @@
 // (le bouton du banc d'essai permet de comparer avec la démarche calculée)
 const CLIP = { on: true, list: {}, speed: {}, t: { idle: 0, walk: 0, run: 0 }, w: 0, wW: 0, wR: 0, amp: 1, ph: 0 };
 {
-  const f32 = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return new Float32Array(u.buffer); };
   const names = CHAT_MODELE.os.map(o => o.n), key = { cat_idle: 'idle', Walking: 'walk', Running: 'run', saut: 'saut' };
   for (const a of CHAT_MODELE.anims || []) {
     const k = key[a.n]; if (!k) continue;
-    const ch = a.c.filter(c => c[1] === 'rotation' && !CHAT_TAIL.includes(names[c[0]])).map(([ji, , t, v]) => ({ n: names[ji], t: f32(t), v: f32(v) }));
+    const ch = a.c.filter(c => c[1] === 'rotation' && !CHAT_TAIL.includes(names[c[0]])).map(([ji, , t, v]) => ({ n: names[ji], t, v }));
     CLIP.list[k] = { ch, dur: ch[0].t[ch[0].t.length - 1] };
   }
 }

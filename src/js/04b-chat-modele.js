@@ -1,4 +1,4 @@
-// ---------- modèle 3D du chat (fait avec Meshy, données dans 04a-chat-donnees.js) ----------
+// ---------- modèle 3D du chat (fait avec Meshy, données dans 04a-chat-donnees.js, lues par 04a2) ----------
 // Le chat dessiné en formes simples (04-heros.js) reste le « squelette de pilotage » : animHero calcule ses angles
 // (pattes, tête, queue, bascule du buste). chatPose() les recopie chaque image sur les os du modèle, puis on cache
 // les formes simples. Le modèle est déjà à 4 pattes à l'horizontale : on le contre-bascule de QP dans le repère du héros.
@@ -45,17 +45,15 @@ const FACE_F = `
 const EPAULE = { dedans: [.0, .1], bas: [-.17, -.07], haut: [-.02, .16], omo: .85, ventre: [.35, .95] };
 {
   const D = CHAT_MODELE;
-  const buf = s => { const bin = atob(s), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u.buffer; };
-  const arr = (s, t) => t === 5126 ? new Float32Array(buf(s)) : t === 5123 ? new Uint16Array(buf(s)) : t === 5125 ? new Uint32Array(buf(s)) : new Uint8Array(buf(s));
   const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(arr(D.pos, D.posT), 3));
-  g.setAttribute('normal', new THREE.BufferAttribute(arr(D.nrm, D.nrmT), 3));
-  g.setAttribute('uv', new THREE.BufferAttribute(arr(D.uv, D.uvT), 2));
-  g.setAttribute('skinIndex', new THREE.BufferAttribute(arr(D.jnt, D.jntT), 4));
-  g.setAttribute('skinWeight', new THREE.BufferAttribute(arr(D.wgt, D.wgtT), 4));
-  g.setIndex(new THREE.BufferAttribute(arr(D.idx, D.idxT), 1));
+  g.setAttribute('position', new THREE.BufferAttribute(D.pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(D.nrm, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(D.uv, 2));
+  g.setAttribute('skinIndex', new THREE.BufferAttribute(D.jnt, 4));
+  g.setAttribute('skinWeight', new THREE.BufferAttribute(D.wgt, 4));
+  g.setIndex(new THREE.BufferAttribute(D.idx, 1));
   // (poids du contour par point : 0 sur les moustaches, que le contour noircissait)
-  g.setAttribute('inkW', new THREE.BufferAttribute(arr(D.ink, 5126), 1));
+  g.setAttribute('inkW', new THREE.BufferAttribute(D.ink, 1));
   { const P = g.attributes.position, K = g.attributes.inkW; for (let i = 0; i < P.count; i++) if (K.getX(i) === 1 && Math.abs(P.getX(i)) < .13 && P.getY(i) > -.2 && P.getY(i) < .03 && P.getZ(i) > .3) K.setX(i, 1.3); }
   { // poids de la mâchoire par point : le menton et la lèvre du bas, en s'effaçant vers la gorge et les joues
     const P = g.attributes.position, J = new Float32Array(P.count), sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -86,7 +84,7 @@ const EPAULE = { dedans: [.0, .1], bas: [-.17, -.07], haut: [-.02, .16], omo: .8
     }
   }
   // --- proportions : la peau, puis les articulations (mêmes orientations, donc les animations restent valables)
-  const ibm = arr(D.ibm, 5126), bindInv = D.os.map((_, i) => new THREE.Matrix4().fromArray(ibm, i * 16));
+  const ibm = D.ibm, bindInv = D.os.map((_, i) => new THREE.Matrix4().fromArray(ibm, i * 16));
   { const P = g.attributes.position; g.setAttribute('visage', P.clone()); for (let i = 0; i < P.count; i++) proportions(P.array, i); // (visage : la place d'origine, pour peindre paupières et gueule)
     const M = bindInv.map(m => m.clone().invert()), J = []; M.forEach((m, i) => { J[i * 3] = m.elements[12]; J[i * 3 + 1] = m.elements[13]; J[i * 3 + 2] = m.elements[14]; });
     M.forEach((m, i) => { proportions(J, i); m.setPosition(J[i * 3], J[i * 3 + 1], J[i * 3 + 2]); bindInv[i] = m.clone().invert(); });

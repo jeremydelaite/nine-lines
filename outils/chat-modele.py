@@ -1,10 +1,10 @@
-"""Convertit le modèle Meshy du chat (ref/chat-meshy.glb) en données intégrées au jeu : src/js/04a-chat-donnees.js.
+"""Convertit le modèle Meshy du chat (ref/chat-meshy.glb) en données lisibles : ref/chat-donnees-completes.js.
 
 Le jeu reste un fichier unique : la géométrie (positions, normales, UV, os, poids, indices), le squelette et la
 texture (réduite en JPEG 1024 px) sont rangés en base64 dans une constante CHAT_MODELE, lue par 04b-chat-modele.js.
 
-Usage : python outils/chat-modele.py   (à relancer si le modèle change), puis python outils/contour-moustaches.py et
-python outils/construire.py
+Usage : python outils/chat-modele.py   (à relancer si le modèle change), puis python outils/contour-moustaches.py,
+python outils/alleger-chat.py et python outils/construire.py
 """
 import base64, io, json, os, struct, sys
 import numpy as np
@@ -12,7 +12,7 @@ from PIL import Image
 
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(RACINE, 'ref', 'chat-meshy.glb')
-DST = os.path.join(RACINE, 'src', 'js', '04a-chat-donnees.js')
+DST = os.path.join(RACINE, 'ref', 'chat-donnees-completes.js')  # précision complète ; outils/alleger-chat.py en fait le fichier du jeu
 JOUEES = ('cat_idle', 'Walking', 'Running')  # animations du fichier que le jeu utilise
 
 b = open(SRC, 'rb').read()
