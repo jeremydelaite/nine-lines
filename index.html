@@ -106,6 +106,27 @@ button.mb.first{font-size:40px}
 #gate p{margin:0;font:28px/1 Bangers,Impact,sans-serif;letter-spacing:.05em;color:#fff;text-shadow:3px 3px 0 var(--ink);animation:blink 1.4s ease-in-out infinite}
 @keyframes blink{50%{opacity:.35}}
 @media(prefers-reduced-motion:reduce){#gate p{animation:none}#loading,#loading .fil i,#loading .fil b{transition:none}}
+/* succès : carton en bas à gauche, page du menu */
+#succ{position:fixed;left:18px;bottom:22px;z-index:20;display:flex;gap:12px;align-items:center;max-width:min(380px,calc(100vw - 36px));background:#fff;color:var(--ink);border:3px solid var(--ink);box-shadow:5px 5px 0 var(--pink),8px 8px 0 var(--ink);padding:10px 16px 10px 12px;pointer-events:none;opacity:0;transform:translateX(-40px) rotate(-1deg);transition:opacity .25s,transform .3s cubic-bezier(.2,1.5,.4,1)}
+#succ.on{opacity:1;transform:rotate(-1deg)}
+#succ i{flex:none;width:48px;height:48px;display:grid;place-items:center;font:normal 30px/1 Rubik,system-ui,sans-serif;background:var(--sun);border:3px solid var(--ink);border-radius:50%}
+#succ small{display:block;font:600 11px/1.2 Rubik,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:#6a5a86}
+#succ b{display:block;font:24px/1.05 Bangers,Impact,sans-serif;letter-spacing:.03em}
+#succ span{display:block;font-size:13px;line-height:1.3}
+#pSucc{max-height:min(48vh,600px);overflow-y:auto}
+#pSucc h2{margin:0;font:28px/1 Bangers,Impact,sans-serif;letter-spacing:.04em;color:var(--pink);display:flex;justify-content:space-between}
+#pSucc h2 span{color:var(--ink)}
+#pSucc h3{margin:16px 0 6px;font:600 12px/1 Rubik,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:#6a5a86}
+#pSucc ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+#pSucc li{display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:center}
+#pSucc li>i{width:28px;height:28px;display:grid;place-items:center;font:normal 17px/1 Rubik,system-ui,sans-serif;border:2px solid var(--ink);border-radius:50%;background:#efe9f7}
+#pSucc li.ok>i{background:var(--sun)}
+#pSucc li b{display:block;font-weight:600;line-height:1.2}
+#pSucc li small{display:block;font-size:13px;line-height:1.3;color:#5a4a76}
+#pSucc li em{font:600 13px/1 Rubik,system-ui,sans-serif;white-space:nowrap}
+.jauge{height:6px;margin-top:5px;background:#e4dbf0;border-radius:3px;overflow:hidden}
+.jauge u{display:block;height:100%;background:var(--pink)}
+@media(prefers-reduced-motion:reduce){#succ{transition:opacity .2s;transform:none}#succ.on{transform:none}}
 </style>
 </head>
 <body>
@@ -117,12 +138,14 @@ button.mb.first{font-size:40px}
 <div id="hud"><div class="chip" id="hRings">Anneaux 0 / 24</div><div class="chip" id="hTime">0:00.0</div><div class="chip" id="hSpd">0 km/h</div></div>
 <div id="toast"></div>
 <div id="tuto" hidden></div>
+<div id="succ" role="status"></div>
 <div id="menu">
   <div class="panel">
     <h1 id="mTitle">Nine Lines</h1>
     <p class="tag" id="mSub">Traverse la ville au bout de ta laine et attrape les 30 anneaux le plus vite possible.</p>
     <nav class="btns" id="mBtns"></nav>
     <div class="box sub" id="pKeys" hidden><ul class="keys" id="keys"></ul></div>
+    <div class="box sub" id="pSucc" tabindex="0" hidden></div>
     <div class="opts sub" id="pOpts" hidden>
       <div class="row">
         <label for="sens" id="lSens">Sensibilité de la souris</label>
@@ -4218,14 +4241,14 @@ let toastT = null;
 function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 1600); }
 
 // menus : accueil (Jouer, Commandes, Options), pause (Reprendre, Recommencer…), fin de course (Rejouer, Continuer…)
-// Commandes et Options s'ouvrent dans le même panneau, avec un bouton Retour.
+// Succès, Commandes et Options s'ouvrent dans le même panneau, avec un bouton Retour.
 let menuSub = null, roam = false; // roam : balade libre après une course terminée (Échap ouvre alors la pause)
 function menuButtons(kind) {
   const L = tr(), go = () => { showMenu('play'); lock(); }, fresh = () => { roam = false; resetRun(); go(); };
   const sub = k => () => { menuSub = k; showMenu(mode); };
-  if (kind === 'menu') return [[L.play, fresh, 'first'], [L.controls, sub('keys')], [L.options, sub('opts')]];
-  if (kind === 'pause') return [[L.resume, go, 'first'], [L.restart, () => { fresh(); toast(L.newRun); }], [L.controls, sub('keys')], [L.options, sub('opts')], [L.home, () => showMenu('menu')]];
-  if (kind === 'end') return [[L.again, fresh, 'first'], [L.cont, () => { roam = true; go(); toast(L.freeRoam); }], [L.home, () => showMenu('menu')]];
+  if (kind === 'menu') return [[L.play, fresh, 'first'], [str().title, sub('succ')], [L.controls, sub('keys')], [L.options, sub('opts')]];
+  if (kind === 'pause') return [[L.resume, go, 'first'], [L.restart, () => { fresh(); toast(L.newRun); }], [str().title, sub('succ')], [L.controls, sub('keys')], [L.options, sub('opts')], [L.home, () => showMenu('menu')]];
+  if (kind === 'end') return [[L.again, fresh, 'first'], [L.cont, () => { roam = true; go(); toast(L.freeRoam); }], [str().title, sub('succ')], [L.home, () => showMenu('menu')]];
   return [];
 }
 function showMenu(kind) {
@@ -4233,6 +4256,7 @@ function showMenu(kind) {
   mode = kind === 'play' ? 'play' : kind;
   const m = $('menu');
   if (kind === 'play') { m.hidden = true; $('hud').classList.add('on'); $('aim').style.display = 'block'; tutoRender(); return; }
+  succSave();
   m.hidden = false; $('aim').style.display = 'none'; tutoRender(); tutoMenu();
   $('hud').classList.toggle('on', kind !== 'menu');
   const L = tr();
@@ -4244,7 +4268,7 @@ function showMenu(kind) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'mb' + (cls ? ' ' + cls : ' alt'); b.textContent = label;
     b.addEventListener('click', () => { audioInit(); fn(); }); nav.appendChild(b);
   });
-  nav.hidden = !!menuSub; $('pKeys').hidden = menuSub !== 'keys'; $('pOpts').hidden = menuSub !== 'opts'; $('back').hidden = !menuSub;
+  nav.hidden = !!menuSub; $('pKeys').hidden = menuSub !== 'keys'; $('pOpts').hidden = menuSub !== 'opts'; $('pSucc').hidden = menuSub !== 'succ'; if (menuSub === 'succ') succMenu(); $('back').hidden = !menuSub;
   $('back').textContent = L.back;
   $('best').textContent = best ? L.best + fmt(best) : '';
   if (!menuSub) nav.firstChild?.focus({ preventScroll: true });
@@ -6422,7 +6446,7 @@ function frame(now) {
   const dt = figeN ? 1e-4 : raw * timeScale(raw) * BANC.slow; T += dt; bancTick(dt); // ralenti éventuel au sommet d'une figure
   if (mode === 'play') { for (let i = 0; i < 3; i++) step(dt / 3); if (started && got < RINGS) runT += dt; tutoTick(dt); } // course finie : le chrono s'arrête (balade libre)
   else if (mode === 'menu') { step(dt); }
-  updateCamera(dt); bancCamera(); animHero(dt); updateAccueil(dt); updateRues(); updateRings(dt); updateHook(); updateFx(dt); updateSpeedFx(dt); updateCity(dt); updateLife(dt); updateShadows(); updateBlobs(); if (mode === 'play') figureApex();
+  updateCamera(dt); bancCamera(); animHero(dt); updateAccueil(dt); updateRues(); updateRings(dt); succTick(dt); updateHook(); updateFx(dt); updateSpeedFx(dt); updateCity(dt); updateLife(dt); updateShadows(); updateBlobs(); if (mode === 'play') figureApex();
   }
   sky.position.copy(camera.position);
   const s = v.length();
@@ -6701,6 +6725,140 @@ function bancCamera() { // après la caméra du jeu : vues fixes autour du chat
   const o = BANC.cam === 1 ? r.clone().multiplyScalar(6) : BANC.cam === 2 ? r.clone().multiplyScalar(4).addScaledVector(f, 4) : BANC.cam === 4 ? f.clone().multiplyScalar(-5) : f.clone().multiplyScalar(-1.5);
   o.y += BANC.cam === 3 ? 9 : BANC.cam === 4 ? 1 : 1.2;
   camera.position.copy(c).add(o); camera.up.set(0, 1, 0); camera.lookAt(c);
+}
+// ---------- succès : une liste d'exploits à débloquer ----------
+// succTick regarde l'état du jeu à chaque image ; les autres fichiers n'ont rien à signaler.
+// Un nombre après l'identifiant = objectif chiffré : la progression s'affiche dans le menu (le meilleur essai est gardé).
+const SUCC = [
+  { g: 'course', items: [['anneaux', 10], ['tous', RINGS], ['chrono']] },
+  { g: 'voltige', items: [['vol', 1000], ['pile', 3], ['enchaine', 10], ['vrilles', 4], ['plongee', 50]] },
+  { g: 'vitesse', items: [['kmh', 185], ['rasemotte']] },
+  { g: 'explo', items: [['anneauOr'], ['tour'], ['roue'], ['metro', 10], ['grue']] },
+  { g: 'chat', items: [['tuto', TUTO_IDS.length], ['sieste'], ['toilette']] },
+];
+const SUCC_CHRONO = 300; // s, pour les 30 anneaux
+const SUCC_L = SUCC.flatMap(s => s.items), SUCC_N = Object.fromEntries(SUCC_L);
+const SUCC_TXT = {
+  fr: {
+    title: 'Succès', got: 'Succès débloqué',
+    g: { course: 'La course', voltige: 'La voltige', vitesse: 'La vitesse', explo: 'La ville', chat: 'La vie de chat' },
+    it: {
+      anneaux: ['Chasseur d\'anneaux', 'Attraper 10 anneaux dans la même course'], tous: ['La collection complète', `Attraper les ${RINGS} anneaux`],
+      chrono: ['Chat pressé', `Attraper les ${RINGS} anneaux en moins de 5 minutes`],
+      vol: ['Jamais par terre', 'Parcourir 1000 m sans toucher le sol', ' m'], pile: ['Le bon moment', 'Réussir 3 lâchers « PILE ! » d\'affilée'],
+      enchaine: ['Fil sans fin', 'Enchaîner 10 balancements sans se poser'], vrilles: ['Toupie', 'Faire les 4 vrilles : avant, arrière, gauche et droite'],
+      plongee: ['Chute rattrapée', 'Tomber de 50 m, puis se rattraper à la laine', ' m'],
+      kmh: ['Boulet de canon', 'Atteindre 185 km/h', ' km/h'], rasemotte: ['Moustaches au bitume', 'Frôler la rue à plus de 100 km/h au bout de la laine'],
+      anneauOr: ['L\'Anneau d\'Or', 'Passer dans le grand anneau du parc'], tour: ['Le plus haut perchoir', 'Se poser sur le toit de la plus haute tour'],
+      roue: ['Au cœur de la roue', 'Se poser au centre de la grande roue'], metro: ['Passager clandestin', 'Voyager 10 s sur le toit du métro', ' s'],
+      grue: ['Chef de chantier', 'Se poser tout en haut de la grue'],
+      tuto: ['Bien dressé', 'Finir le tutoriel'], sieste: ['Sieste au soleil', 'S\'endormir sur un toit (ne plus bouger un moment)'],
+      toilette: ['Propre comme un chat', 'Laisser le chat faire sa toilette'],
+    },
+  },
+  en: {
+    title: 'Achievements', got: 'Achievement unlocked',
+    g: { course: 'The race', voltige: 'Acrobatics', vitesse: 'Speed', explo: 'The city', chat: 'Cat life' },
+    it: {
+      anneaux: ['Ring hunter', 'Grab 10 rings in one run'], tous: ['Full collection', `Grab all ${RINGS} rings`],
+      chrono: ['Cat in a hurry', `Grab all ${RINGS} rings in under 5 minutes`],
+      vol: ['The floor is lava', 'Travel 1000 m without touching the ground', ' m'], pile: ['Right on time', 'Do 3 "PERFECT!" releases in a row'],
+      enchaine: ['Endless thread', 'Chain 10 swings without landing'], vrilles: ['Spinning top', 'Do all 4 spins: front, back, left and right'],
+      plongee: ['Saved by a thread', 'Fall 50 m, then catch yourself with the yarn', ' m'],
+      kmh: ['Cannonball', 'Reach 185 km/h', ' km/h'], rasemotte: ['Whiskers on the asphalt', 'Skim the street at over 100 km/h on the yarn'],
+      anneauOr: ['The Golden Ring', 'Go through the big ring in the park'], tour: ['Highest perch', 'Land on the roof of the tallest tower'],
+      roue: ['Heart of the wheel', 'Land on the hub of the Ferris wheel'], metro: ['Stowaway', 'Ride on the metro roof for 10 s', ' s'],
+      grue: ['Site manager', 'Land at the very top of the crane'],
+      tuto: ['Well trained', 'Finish the tutorial'], sieste: ['Rooftop nap', 'Fall asleep on a roof (stay still for a while)'],
+      toilette: ['Squeaky clean', 'Let the cat groom itself'],
+    },
+  },
+};
+const str = () => SUCC_TXT[settings.lang] || SUCC_TXT.fr;
+const succ = { ok: new Set(), max: {} }; // débloqués ; meilleur essai de chaque objectif chiffré
+try {
+  const d = JSON.parse(localStorage.getItem('hv-succes') || '{}');
+  succ.ok = new Set((d.ok || []).filter(id => SUCC_L.some(([k]) => k === id)));
+  for (const k in d.max || {}) if (SUCC_N[k] && isFinite(+d.max[k])) succ.max[k] = +d.max[k];
+} catch (e) {}
+const succSave = () => { try { localStorage.setItem('hv-succes', JSON.stringify({ ok: [...succ.ok], max: succ.max })); } catch (e) {} };
+
+function succOk(id) {
+  if (succ.ok.has(id)) return;
+  succ.ok.add(id); succSave(); succFile.push(id); succAffiche();
+}
+function succVal(id, x) { // objectif chiffré : x = valeur de l'essai en cours
+  if (succ.ok.has(id)) return;
+  if (x > (succ.max[id] || 0)) succ.max[id] = x; // (écrit sur le disque au prochain succès, en pause ou en quittant)
+  if (x >= SUCC_N[id]) succOk(id);
+}
+addEventListener('pagehide', succSave);
+
+// repères de la ville
+const M = KMH / 3.6; // unités du jeu → mètres affichés
+const TOUR = B.filter(b => !b.vel && !b.noCol && !b.site && b.max.y < 800 && b.max.x - b.min.x > 6 && b.max.z - b.min.z > 6).reduce((a, b) => b.max.y > a.max.y ? b : a);
+const GRUE_H = Math.max(...B.filter(b => b.site && !b.vel).map(b => b.max.y));
+const SQ = { vol: 0, bal: 0, pile: 0, haut: 0, metro: 0, vr: new Set(), anc: null, pT: -9, spin: 0, p: p.clone(), or: 0 };
+const sqN = new V3();
+
+function succTick(dt) {
+  if (BANC.on || (mode !== 'play' && mode !== 'end')) return;
+  succVal('anneaux', got); succVal('tous', got); succVal('tuto', tutoDone.size);
+  if (got === RINGS && runT < SUCC_CHRONO) succOk('chrono');
+  if (mode !== 'play') return;
+  const hs = Math.hypot(v.x, v.z), pas = Math.hypot(p.x - SQ.p.x, p.z - SQ.p.z), saut = p.distanceTo(SQ.p) > 12; // saut : replacé (R, plouf…)
+  // en l'air : distance (les murs ne comptent pas, mais ne coupent pas le vol), balancements, chute
+  if (grounded || ledge || saut) { SQ.vol = SQ.bal = 0; SQ.haut = p.y; }
+  else if (!wallN) { SQ.vol += pas; succVal('vol', Math.floor(SQ.vol * M)); }
+  if (wallN) SQ.haut = p.y;
+  if (anchor && anchor !== SQ.anc) { // nouveau fil
+    if (!SQ.anc) { succVal('enchaine', ++SQ.bal); if (!grounded && v.y < 0) succVal('plongee', Math.floor((SQ.haut - p.y) * M)); }
+  }
+  SQ.haut = anchor ? p.y : Math.max(SQ.haut, p.y);
+  if (!anchor && SQ.anc) { if (perfectT !== SQ.pT) succVal('pile', ++SQ.pile); else SQ.pile = 0; SQ.pT = perfectT; }
+  SQ.anc = anchor;
+  if (spinT > SQ.spin) { SQ.vr.add(spinKind); succVal('vrilles', SQ.vr.size); }
+  SQ.spin = spinT;
+  // vitesse
+  succVal('kmh', Math.round(v.length() * KMH));
+  if (anchor && !grounded && p.y < 3.2 && hs * KMH > 100) succOk('rasemotte');
+  // lieux
+  sqN.set(0, 0, 1).applyQuaternion(statue.quaternion);
+  const or = (p.x - statue.position.x) * sqN.x + (p.z - statue.position.z) * sqN.z;
+  if (!saut && or * SQ.or < 0 && Math.abs(or) < 6 && p.distanceTo(statue.position) < 7.5) succOk('anneauOr');
+  SQ.or = or;
+  if (grounded) {
+    const y = p.y - R, sur = b => p.x > b.min.x - 1 && p.x < b.max.x + 1 && p.z > b.min.z - 1 && p.z < b.max.z + 1;
+    if (y > TOUR.max.y - 1 && sur(TOUR)) succOk('tour');
+    if (y > wheel.position.y && Math.hypot(p.x - wheel.position.x, p.z - wheel.position.z) < 5) succOk('roue');
+    if (y > GRUE_H - 4 && Math.hypot(p.x - SITE.x, p.z - SITE.z) < 90) succOk('grue');
+    if (mimic && mimic.k === 'dort' && mimic.t > 2 && y > 8) succOk('sieste');
+    if (mimic && (mimic.k === 'groom' || mimic.k === 'lick') && mimic.t > 2) succOk('toilette');
+  }
+  SQ.metro = grounded && trainCars.some(c => c.b === groundMover) ? SQ.metro + (train.sp > 1 ? dt : 0) : 0;
+  succVal('metro', Math.floor(SQ.metro));
+  SQ.p.copy(p);
+}
+
+// ---------- affichage : carton « Succès débloqué » (l'un après l'autre), page du menu ----------
+const succFile = []; let succVu = false;
+const sesc = s => s.replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+function succAffiche() {
+  if (succVu || !succFile.length) return;
+  succVu = true;
+  const L = str(), [nom, quoi] = L.it[succFile.shift()], e = $('succ');
+  e.innerHTML = `<i>★</i><div><small>${sesc(L.got)}</small><b>${sesc(nom)}</b><span>${sesc(quoi)}</span></div>`;
+  e.classList.add('on');
+  if (ac) { tn(784, .12, .11, 'triangle'); tn(988, .12, .11, 'triangle', .1); tn(1175, .14, .11, 'triangle', .2); tn(1568, .4, .1, 'triangle', .3); }
+  setTimeout(() => { e.classList.remove('on'); setTimeout(() => { succVu = false; succAffiche(); }, 350); }, 4000);
+}
+function succMenu() {
+  const L = str();
+  $('pSucc').innerHTML = `<h2>${sesc(L.title)} <span>${succ.ok.size} / ${SUCC_L.length}</span></h2>` + SUCC.map(s => `<h3>${sesc(L.g[s.g])}</h3><ul>` + s.items.map(([id, n]) => {
+    const [nom, quoi, u] = L.it[id], ok = succ.ok.has(id), m = Math.min(n || 0, succ.max[id] || 0);
+    return `<li class="${ok ? 'ok' : ''}"><i aria-hidden="true">${ok ? '★' : ''}</i><div><b>${sesc(nom)}</b><small>${sesc(quoi)}</small>` +
+      (n && !ok ? `<div class="jauge"><u style="width:${m / n * 100}%"></u></div>` : '') + '</div>' + (n && !ok ? `<em>${m} / ${n}${u || ''}</em>` : '') + '</li>';
+  }).join('') + '</ul>').join('');
 }
 // ---------- boot (keeps the run across page updates) ----------
 const hot = window.claude?.hot;

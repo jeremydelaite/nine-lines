@@ -95,3 +95,24 @@ button.mb.first{font-size:40px}
 #gate p{margin:0;font:28px/1 Bangers,Impact,sans-serif;letter-spacing:.05em;color:#fff;text-shadow:3px 3px 0 var(--ink);animation:blink 1.4s ease-in-out infinite}
 @keyframes blink{50%{opacity:.35}}
 @media(prefers-reduced-motion:reduce){#gate p{animation:none}#loading,#loading .fil i,#loading .fil b{transition:none}}
+/* succès : carton en bas à gauche, page du menu */
+#succ{position:fixed;left:18px;bottom:22px;z-index:20;display:flex;gap:12px;align-items:center;max-width:min(380px,calc(100vw - 36px));background:#fff;color:var(--ink);border:3px solid var(--ink);box-shadow:5px 5px 0 var(--pink),8px 8px 0 var(--ink);padding:10px 16px 10px 12px;pointer-events:none;opacity:0;transform:translateX(-40px) rotate(-1deg);transition:opacity .25s,transform .3s cubic-bezier(.2,1.5,.4,1)}
+#succ.on{opacity:1;transform:rotate(-1deg)}
+#succ i{flex:none;width:48px;height:48px;display:grid;place-items:center;font:normal 30px/1 Rubik,system-ui,sans-serif;background:var(--sun);border:3px solid var(--ink);border-radius:50%}
+#succ small{display:block;font:600 11px/1.2 Rubik,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:#6a5a86}
+#succ b{display:block;font:24px/1.05 Bangers,Impact,sans-serif;letter-spacing:.03em}
+#succ span{display:block;font-size:13px;line-height:1.3}
+#pSucc{max-height:min(48vh,600px);overflow-y:auto}
+#pSucc h2{margin:0;font:28px/1 Bangers,Impact,sans-serif;letter-spacing:.04em;color:var(--pink);display:flex;justify-content:space-between}
+#pSucc h2 span{color:var(--ink)}
+#pSucc h3{margin:16px 0 6px;font:600 12px/1 Rubik,system-ui,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:#6a5a86}
+#pSucc ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+#pSucc li{display:grid;grid-template-columns:28px 1fr auto;gap:10px;align-items:center}
+#pSucc li>i{width:28px;height:28px;display:grid;place-items:center;font:normal 17px/1 Rubik,system-ui,sans-serif;border:2px solid var(--ink);border-radius:50%;background:#efe9f7}
+#pSucc li.ok>i{background:var(--sun)}
+#pSucc li b{display:block;font-weight:600;line-height:1.2}
+#pSucc li small{display:block;font-size:13px;line-height:1.3;color:#5a4a76}
+#pSucc li em{font:600 13px/1 Rubik,system-ui,sans-serif;white-space:nowrap}
+.jauge{height:6px;margin-top:5px;background:#e4dbf0;border-radius:3px;overflow:hidden}
+.jauge u{display:block;height:100%;background:var(--pink)}
+@media(prefers-reduced-motion:reduce){#succ{transition:opacity .2s;transform:none}#succ.on{transform:none}}

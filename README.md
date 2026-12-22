@@ -78,11 +78,11 @@ Le jeu est **jouable du début à la fin** et encore en développement.
 - Le cycle jour et nuit, avec ses lumières et ses sons.
 - Un chat animé : allures, poses en l'air, mimiques, queue et oreilles qui réagissent au mouvement.
 - La course aux 30 anneaux avec chronomètre et meilleur temps, la balade libre et le tutoriel.
+- 18 succès à débloquer : passer dans l'Anneau d'Or du parc, voyager sur le toit du métro, enchaîner 10 balancements…
 - Une interface en français et en anglais.
 
 **Prévu**
 
-- 🏆 Des **succès** à débloquer : finir le tutoriel, voler une longue distance sans toucher le sol, passer dans l'Anneau d'Or du parc…
 - 🚶 De nouveaux **passants** en 3D, plus détaillés.
 - 🌅 Le choix de l'**heure de départ** dans le menu.
 - 🪶 Une page **plus légère** à charger.
@@ -121,7 +121,7 @@ Les fichiers de `src/js/` sont assemblés dans l'ordre de leur numéro et partag
 | `11`, `12` | interface, clavier et souris |
 | `13` – `13j` | sensations, vitesse, ombres, vie de la ville, métro, chantier, bateaux, feuilles |
 | `14` | boucle du jeu et caméra |
-| `15` – `16` | tutoriel, accueil, banc d'essai, démarrage |
+| `15` – `16` | tutoriel, accueil, banc d'essai, succès, démarrage |
 | `outils/` | construction du jeu, conversion du chat et des sons |
 
 Les fichiers d'origine du modèle 3D et des enregistrements ne sont pas dans le dépôt. Ils ne servent qu'à régénérer
