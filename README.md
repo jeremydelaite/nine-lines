@@ -1,6 +1,8 @@
 <div align="center">
 
-# 🧶 Nine Lines
+<img src="docs/images/icone.svg" width="128" alt="Icône du jeu : le chat tient un fil de laine dans sa gueule">
+
+# Nine Lines
 
 **Un chat, une pelote de laine et toute une ville à traverser sans toucher le sol.**
 
@@ -106,7 +108,7 @@ Les fichiers de `src/js/` sont assemblés dans l'ordre de leur numéro et partag
 
 | Fichiers | Contenu |
 |---|---|
-| `src/page.html`, `src/style.css` | structure et style de l'interface |
+| `src/page.html`, `src/style.css`, `src/favicon.svg` | structure, style et icône de l'interface |
 | `01` – `02` | textes, réglages, outils communs |
 | `03`, `03b` | la ville, le parc, les monuments, la circulation, le cycle jour et nuit |
 | `04` | formes simples du héros, qui pilotent le modèle 3D |

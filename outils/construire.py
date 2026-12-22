@@ -5,7 +5,7 @@ Les fichiers de src/js partagent la même portée : ils sont collés bout à bou
 
 Usage : python outils/construire.py   (depuis le dossier du jeu ou n'importe où)
 """
-import io, os, subprocess, sys
+import base64, io, os, subprocess, sys
 
 RACINE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SRC = os.path.join(RACINE, 'src')
@@ -23,6 +23,8 @@ def construire():
         if page.count(marque) != 1:
             sys.exit('page.html : repère %r manquant ou en double' % marque.strip())
     html = page.replace('/*@STYLE@*/\n', lire('style.css')).replace('/*@SCRIPTS@*/\n', js)
+    # favicon intégrée à la page : le jeu reste un seul fichier
+    html = html.replace('/*@FAVICON@*/', 'data:image/svg+xml;base64,' + base64.b64encode(lire('favicon.svg').encode('utf-8')).decode())
     with io.open(os.path.join(RACINE, 'index.html'), 'w', encoding='utf-8', newline='') as f:
         f.write(html)
     print('index.html construit (%d Ko)' % (len(html.encode('utf-8')) // 1024))
