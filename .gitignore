@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+
+# travail en local : notes, essais vidéo, outils d'avis automatique
+notes/
+video-test/
+outils/gemini.sh
+outils/gemini-video.py
+outils/juger-allures.py
+
+# fichiers d'origine du modèle 3D et des sons (lourds, seulement utiles pour régénérer 04a et 07b)
+ref/
+audio/*.wav
+audio/*.zip

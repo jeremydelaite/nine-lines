@@ -1,0 +1,89 @@
+// ---------- ombres de contact : une tache d'ombre douce au sol sous chaque chose, partout et à toute distance ----------
+// Elles complètent les ombres portées du soleil (limitées à la zone autour du héros) : immeubles, arbres, voitures,
+// piétons, habitants et objets des toits, héros. Plus marquées le jour, plus légères la nuit.
+const blobU = { op: { value: .35 } };
+const blobMat = new THREE.ShaderMaterial({
+  uniforms: { ...blobU, ...fogU },
+  transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+  vertexShader: `attribute float shape; varying vec2 vUv; varying float vS; varying float vF;
+   void main(){ vUv=uv; vS=shape; vec4 mv=viewMatrix*modelMatrix*instanceMatrix*vec4(position,1.); vF=-mv.z; gl_Position=projectionMatrix*mv; }`,
+  fragmentShader: `uniform float op, fogNear, fogFar; varying vec2 vUv; varying float vS; varying float vF;
+   ${FOGF}
+   void main(){ vec2 d=abs(vUv-.5)*2.;
+    // rectangle aux bords adoucis (immeubles) ou ovale (le reste)
+    float e = vS>.5 ? max(d.x,d.y) : length(d);
+    float a = (1.-smoothstep(vS>.5?.55:.2, 1., e)) * (vS<0.?-vS:1.) * op * (1.-fogF(fogNear,fogFar,vF,0.));
+    gl_FragColor=vec4(.07,.03,.16,a); }`,
+});
+const blobGeo = new THREE.PlaneGeometry(1, 1); blobGeo.rotateX(-Math.PI / 2);
+function blobs(list) { // list : [x, y, z, sx, sz, rotY, shape] (shape < 0 : ovale, de force -shape)
+  const g = blobGeo.clone(), n = Math.max(1, list.length);
+  const sh = new Float32Array(n); list.forEach((b, i) => sh[i] = b[6] || 0);
+  g.setAttribute('shape', new THREE.InstancedBufferAttribute(sh, 1));
+  const m = new THREE.InstancedMesh(g, blobMat, n); m.frustumCulled = false; m.renderOrder = 2;
+  const M = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new V3(), o = new V3();
+  list.forEach((b, i) => { o.set(b[0], b[1], b[2]); q.setFromAxisAngle(Y, b[5] || 0); s.set(b[3], 1, b[4]); M.compose(o, q, s); m.setMatrixAt(i, M); });
+  if (!list.length) m.count = 0;
+  scene.add(m); return m;
+}
+// --- fixes : immeubles (pied des façades), arbres, objets du parc et des toits
+{
+  const L = [];
+  for (const b of B) {
+    if (b.min.y > .5 || b.walk || b.bridge) continue;
+    const w = b.max.x - b.min.x, d = b.max.z - b.min.z, h = b.max.y - b.min.y, cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2;
+    if (w > 8 && d > 8) L.push([cx, floorY(cx, cz) + .04, cz, w + 7, d + 7, 0, 1]);           // immeuble : bande d'ombre au pied des façades
+    else if (h > 3) L.push([cx, floorY(cx, cz) + .04, cz, Math.max(w, d) * 2.4 + 1.2, Math.max(w, d) * 2.4 + 1.2, 0, 0]); // poteau, socle…
+  }
+  for (const t of trees) L.push([t.x, .05, t.z, t.s * 2.3, t.s * 2.3, 0, 0]);  // houppier des arbres
+  const roofBlob = (list, dy, sx, sz) => list.forEach(r => L.push([r[0], r[1] + dy, r[2], sx, sz, r[3] && r[3] < 4 ? r[3] : 0, 0]));
+  roofBlob(RP.ac, -.77, 4.4, 3.6);
+  roofBlob(RP.stair, -1.87, 7, 7);
+  roofBlob(RP.tank, -5.97, 6.4, 6.4);
+  roofBlob(RP.sol, -.87, 3.4, 4.4);
+  roofBlob(RP.garden, -.27, 5.6, 5.6);
+  RP.ant.forEach(r => L.push([r[0], r[1] + .03, r[2], 1.6, 1.6, 0, 0]));
+  blobs(L);
+}
+// --- mobiles : voitures, piétons, habitants des toits, héros (relus chaque image dans les matrices des instances)
+const blobCars = blobs(cars.map(() => [0, 0, 0, 1, 1, 0, 0]));
+const blobPeds = blobs(peds.map(() => [0, 0, 0, 1, 1, 0, 0]));
+blobs(RP.folk.map(f => [f.x, f.y + .03, f.z, 1.5, 1.5, 0, 0]));
+const BLOB_CHAT = { ventre: .45, patte: 1.3, l: 1.15, L: 2, p: .42 }; // sous le ventre : pâle et allongé ; sous chaque patte : petit et marqué
+const blobHero = blobs([BLOB_CHAT.ventre, ...Array(4).fill(BLOB_CHAT.patte)].map(f => [0, 0, 0, 1, 1, 0, -f]));
+const bM = new THREE.Matrix4(), bQ = new THREE.Quaternion(), bS = new V3(), bP = new V3(), bC = new V3(), bX = new V3(), bZ = new V3();
+let blobHeroChk = 0, blobHeroHit = null, blobB = null; // blobB : tout B sauf les accroches des câbles (calculé une fois)
+function updateBlobs() {
+  blobU.op.value = .22 + .2 * dayAmt;
+  for (let i = 0; i < cars.length; i++) {
+    carBody.m.getMatrixAt(i, bM); bM.decompose(bP, bQ, bS);
+    bP.y = .05; bS.set(bS.x * 1.5 + .6, 1, bS.z * 1.25 + .6); bM.compose(bP, bQ, bS); blobCars.setMatrixAt(i, bM);
+  }
+  blobCars.instanceMatrix.needsUpdate = true;
+  for (let i = 0; i < peds.length; i++) {
+    pedBody.m.getMatrixAt(i, bM); const e = bM.elements;
+    bP.set(e[12], CURB + .05, e[14]); bS.set(1.6, 1, 1.6); bM.compose(bP, Q0, bS); blobPeds.setMatrixAt(i, bM);
+  }
+  blobPeds.instanceMatrix.needsUpdate = true;
+  // héros : la tache suit le sol ou le toit juste en dessous ; elle s'élargit et pâlit avec la hauteur
+  if ((blobHeroChk = (blobHeroChk + 1) % 2) === 0) blobHeroHit = raycast(p, DOWN, 90, blobB || (blobB = B.filter(b => !b.cable)));
+  const h = blobHeroHit;
+  const mur = wallN && !grounded, ok = mur || h && h.n.y > .7;
+  if (ok) {
+    // la surface : le mur auquel il s'accroche, sinon le sol ou le toit juste en dessous
+    const n = mur ? wallN : Y; if (mur) bC.copy(p).addScaledVector(n, -R); else bC.copy(h.point);
+    const ht = mur ? 0 : Math.max(0, p.y - R - h.point.y), k = Math.max(0, 1 - ht / 40), g = (1 + ht * .04) * (.4 + .6 * k);
+    // repère posé sur la surface, allongé dans le sens du corps
+    bZ.copy(catHead).addScaledVector(n, -catHead.dot(n)); if (mur && bZ.lengthSq() < .05) bZ.copy(Y); bZ.normalize(); bX.crossVectors(n, bZ);
+    bQ.setFromRotationMatrix(bM.makeBasis(bX, n, bZ));
+    bP.copy(p).addScaledVector(n, bC.dot(n) - p.dot(n) + .05); bS.set(BLOB_CHAT.l * g, 1, BLOB_CHAT.L * g);
+    bM.compose(bP, bQ, bS); blobHero.setMatrixAt(0, bM); blobHero.count = k > .02 ? 5 : 0;
+    // chaque patte a sa petite ombre, qui disparaît quand elle se lève
+    for (let i = 0; i < 4; i++) {
+      chatBones[CF[i]].getWorldPosition(bP); const d = bP.dot(n) - bC.dot(n), hp = d - (mur ? .12 : (cHome[i].y - CHAT_MODELE.ymin) * CHAT_S);
+      const s = chatOn ? BLOB_CHAT.p * Math.max(0, 1 - Math.max(0, hp) / .3) : 0;
+      bP.addScaledVector(n, .052 - d); bS.set(s, 1, s); bM.compose(bP, bQ, bS); blobHero.setMatrixAt(i + 1, bM);
+    }
+  } else blobHero.count = 0;
+  blobHero.instanceMatrix.needsUpdate = true;
+}

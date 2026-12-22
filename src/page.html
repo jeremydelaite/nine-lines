@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nine Lines</title>
+<meta name="claude:search" content="Jeu d'action 3D dans le navigateur : un chat tigré se balance au bout d'un fil de laine entre les gratte-ciels d'une ville insulaire au crépuscule, entourée de mer et de ponts suspendus fermés. Le joueur se balance, file vers un point, sprinte, fait des doubles sauts, court sur les toits et grimpe aux murs pour attraper des anneaux le plus vite possible. Style bande dessinée avec contours noirs, trame de points et couleurs violettes, roses et jaunes. Jeu de balancement urbain au fil de laine, en Three.js.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bangers&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/*@STYLE@*/
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="aim"></div>
+<div id="hook"></div>
+<div id="marker">Anneau</div>
+<div id="fx"></div>
+<div id="hud"><div class="chip" id="hRings">Anneaux 0 / 24</div><div class="chip" id="hTime">0:00.0</div><div class="chip" id="hSpd">0 km/h</div></div>
+<div id="toast"></div>
+<div id="tuto" hidden></div>
+<div id="menu">
+  <div class="panel">
+    <h1 id="mTitle">Nine Lines</h1>
+    <p class="tag" id="mSub">Traverse la ville au bout de ta laine et attrape les 30 anneaux le plus vite possible.</p>
+    <nav class="btns" id="mBtns"></nav>
+    <div class="box sub" id="pKeys" hidden><ul class="keys" id="keys"></ul></div>
+    <div class="opts sub" id="pOpts" hidden>
+      <div class="row">
+        <label for="sens" id="lSens">Sensibilité de la souris</label>
+        <input type="range" id="sens" min="0.2" max="3" step="0.1" value="1">
+        <output id="sensV" for="sens">1.0×</output>
+      </div>
+      <div class="row">
+        <span class="lb" id="lCam">Distance de la caméra</span>
+        <div class="seg" role="group" aria-labelledby="lCam">
+          <button type="button" id="camPres" aria-pressed="false">Proche</button>
+          <button type="button" id="camNorm" aria-pressed="true">Normale</button>
+          <button type="button" id="camLoin" aria-pressed="false">Lointaine</button>
+        </div>
+      </div>
+      <div class="row">
+        <label for="music" id="lMusic">Musique</label>
+        <input type="range" id="music" min="0" max="1" step="0.05" value="0.6">
+        <output id="musicV" for="music">60 %</output>
+      </div>
+      <div class="row">
+        <label for="sfx" id="lSfx">Effets sonores</label>
+        <input type="range" id="sfx" min="0" max="1" step="0.05" value="0.8">
+        <output id="sfxV" for="sfx">80 %</output>
+      </div>
+      <div class="row">
+        <span class="lb" id="lTuto">Tutoriel</span>
+        <div class="seg" role="group" aria-labelledby="lTuto">
+          <button type="button" id="tutoOn" aria-pressed="true">Activé</button>
+          <button type="button" id="tutoOff" aria-pressed="false">Désactivé</button>
+        </div>
+        <output id="tutoV">0 / 10</output>
+        <button type="button" class="small" id="tutoReset">Recommencer</button>
+      </div>
+      <div class="row">
+        <span class="lb" id="lLang">Langue</span>
+        <div class="seg" role="group" aria-labelledby="lLang">
+          <button type="button" id="langFr" aria-pressed="true">Français</button>
+          <button type="button" id="langEn" aria-pressed="false">English</button>
+        </div>
+      </div>
+    </div>
+    <button type="button" class="mb alt" id="back" hidden>Retour</button>
+    <p class="best" id="best"></p>
+  </div>
+</div>
+<div id="gate"><div><h1>Nine Lines</h1><p id="gateTxt">Clique pour entrer dans la ville</p></div></div>
+<div id="loading" role="status"><div><h1>Nine Lines</h1><div class="fil"><i id="ldFil"></i><b id="ldBoule"></b></div><p id="ldTxt">Construction de la ville…</p></div></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script>window.THREE || document.write('<script src="vendor/three.min.js"><\/script>'); // hors ligne : copie locale de three.js</script>
+<script>
+/*@SCRIPTS@*/
+</script>
+</body>
+</html>
