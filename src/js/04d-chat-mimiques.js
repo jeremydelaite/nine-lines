@@ -106,7 +106,7 @@ function petrir(e, t) {
 const TOIL = { cote: .15, haut: .06, course: .16, devant: .12, dos: .6, suit: .75 }; // toilette : où passe la patte, depuis la tête
 function chatMimiques(dt, st) {
   const B = chatBones, m = st.mimic, g = p.y - 1, fh = i => (cHome[i].y - CHAT_MODELE.ymin) * CHAT_S;
-  for (const n of ['clavicle.L', 'clavicle.R']) B[n].quaternion.copy(OMO.repos[n] || (OMO.repos[n] = B[n].quaternion.clone())); // (l'omoplate repart du repos à chaque image)
+  for (const n of ['clavicle.L', 'clavicle.R']) B[n].quaternion.slerp(OMO.repos[n] || (OMO.repos[n] = B[n].quaternion.clone()), 1 - CLIP.w); // (l'omoplate repart du repos, sauf quand la démarche la bouge : la patte est déjà posée)
   for (const n of ['appui.L', 'appui.R', 'haut.L', 'haut.R']) if (B[n]) { B[n].position.set(0, 0, 0); B[n].quaternion.identity(); }
   dosTasse(0);
   const s = m && m.k === 'accueil' ? 0 : st.sitK, F = catHead;

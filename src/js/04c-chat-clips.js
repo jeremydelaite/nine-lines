@@ -59,7 +59,7 @@ function clipAmp(k, P, amp) {
 }
 // trot : les pattes avancent par paires croisées (avant gauche avec arrière droite, puis l'inverse). Fabriqué à partir de la course :
 // chaque patte garde son mouvement mais part à son tour ; le dos et la tête restent presque immobiles.
-const TROTC = { src: 'run', amp: .85, dos: .35, rebond: .045, ondule: .085, cote: .06, ph: [0, .5, .5, 0], bas: .09, appui: .4, recul: [-.15, -.08], haut: [.15, .13], elan: .05, cad: s => Math.min(3.5, 1.6 + .23 * s) }; // bas : corps abaissé pour que les pattes tiennent le sol ; appui : demi-longueur ; haut : levée avant / arrière ; elan : la patte part et arrive en reculant, comme le sol ; // cad : foulées par seconde selon la vitesse
+const TROTC = { src: 'run', amp: .85, dos: .35, rebond: .045, ondule: .085, cote: .06, ph: [0, .5, .5, 0], bas: .09, appui: .4, recul: [-.15, -.08], haut: .13, elan: .05, cad: s => Math.min(3.5, 1.6 + .23 * s) }; // bas : corps abaissé pour que les pattes tiennent le sol ; appui : demi-longueur ; haut : levée ; elan : la patte part et arrive en reculant, comme le sol ; // cad : foulées par seconde selon la vitesse
 const clipPatte = n => /^(front|clav)/.test(n) ? (/\.L/.test(n) ? 0 : 1) : /^rear/.test(n) ? (/\.L/.test(n) ? 2 : 3) : -1;
 function clipTrot() {
   const c = CLIP.list[TROTC.src], w = CLIP.list.walk, N = 32, P = {}, wrap = x => x - Math.round(x);
@@ -90,7 +90,7 @@ const _apF = new V3();
 function clipAppuis(c, foulee, w, ground, fh, g = 1) { // foulee : distance parcourue pendant un cycle
   const B = chatBones, N = c.xs[0].length, lent = Math.max(0, 1 - foulee / 7), d = Math.min(.24, (TROTC.appui + (APPUI.a + .13 * lent - TROTC.appui) * g) / Math.max(.5, foulee)), A = d * foulee;
   const X = (i, ph) => { const k = (((ph % 1) + 1) % 1) * N, j = Math.floor(k) % N, v = c.xs[i][j] + (c.xs[i][(j + 1) % N] - c.xs[i][j]) * (k - Math.floor(k)); return c.mil[i] + (v - c.mil[i]) * (CLIP.amp || 1); };
-  for (let i = 0; i < 4; i++) {
+  for (let i = 2; i < 4; i++) { // (l'avant : clipAvant)
     const f = B[CLIP_FEET[i]], T = f.getWorldPosition(new V3()), F = catHead;
     let u = CLIP.ph - c.ctr[i]; u -= Math.round(u); // −.5 … .5 ; 0 : milieu de l'appui
     const mil = c.mil[i], au = Math.abs(u), x = _apF.copy(T).sub(p).dot(F); let nx, h;
@@ -101,13 +101,44 @@ function clipAppuis(c, foulee, w, ground, fh, g = 1) { // foulee : distance parc
       h = Math.max(APPUI.haut * (1 - .45 * lent) * cSmooth(Math.min(1, (au - d) / .13)), (T.y - ground - fh(i)) * (1 - e)); // elle quitte le sol, et n'y retouche pas avant le prochain appui
       if (g < 1) { // au trot : une seule courbe, de l'endroit où elle se lève à celui où elle se pose (levée vive, pose douce)
         const m = ((u - d) + 1) % 1 / (1 - 2 * d), b = m * m * (3 - 2 * m) - TROTC.elan * Math.sin(2 * Math.PI * m);
-        nx += (mil - A + 2 * A * b - nx) * (1 - g); h += ((i < 2 ? TROTC.haut[0] : TROTC.haut[1]) * Math.pow(Math.sin(Math.PI * Math.pow(m, .8)), .9) - h) * (1 - g);
+        nx += (mil - A + 2 * A * b - nx) * (1 - g); h += (TROTC.haut * Math.pow(Math.sin(Math.PI * Math.pow(m, .8)), .9) - h) * (1 - g);
       }
     }
     T.addScaledVector(F, nx - x); T.y = ground + fh(i) + h;
-    const pole = B[CF_LWR[i]].getWorldPosition(new V3()).sub(B[CF_UPR[i]].getWorldPosition(new V3())).addScaledVector(F, i < 2 ? -.12 : .12);
+    const pole = B[CF_LWR[i]].getWorldPosition(new V3()).sub(B[CF_UPR[i]].getWorldPosition(new V3())).addScaledVector(F, .12);
     cIk(B[CF_UPR[i]], B[CF_LWR[i]], f, T, pole, w);
   }
+}
+// pattes avant au sol : les animations les gardaient toujours devant l'épaule, orteils en l'air. Ici chaque patte se pose à plat un peu devant
+// l'épaule, passe dessous, finit derrière en se soulevant du talon ; puis elle se lève, le poignet replié (orteils vers le bas), et se rouvre avant
+// de se reposer. Chaque réglage : [marche, trot, galop]
+const AVANT = { a: [.28, .31, .36], av: [.03, .04, .1], haut: [.08, .15, .19], pli: [1.0, 1.15, 1.25], duree: .31, talon: .45, elan: .05, dos: .5, epaule: .55 };
+// a : demi-longueur de l'appui ; av : son milieu, devant l'épaule ; haut : levée ; pli : poignet replié (rad) ; duree : demi-durée maximale de
+// l'appui (part du cycle) ; talon : poignet en fin d'appui (rad) ; dos : part gardée du plongeon du poitrail au galop, autour de la hauteur epaule
+const cAv = { x: null, tilt: [0, 0], w: 0 };
+function clipAvant(dt, c, foulee, wR, wG, w, ground, fh) {
+  const B = chatBones, F = catHead, L = k => k[0] + (k[1] + (k[2] - k[1]) * wG - k[0]) * wR, J = [0, 1].map(i => B[CF_UPR[i]].getWorldPosition(new V3()));
+  const ex = (J[0].dot(F) + J[1].dot(F)) / 2 - p.dot(F); cAv.x = cAv.x === null ? ex : cAv.x + (ex - cAv.x) * Math.min(1, dt * 10);
+  const d = Math.min(AVANT.duree, L(AVANT.a) / Math.max(.3, foulee)), A = d * foulee, mil = cAv.x + L(AVANT.av), pli = L(AVANT.pli), haut = L(AVANT.haut);
+  for (let i = 0; i < 2; i++) {
+    const f = B[CLIP_FEET[i]], T = f.getWorldPosition(new V3()), x0 = T.dot(F) - p.dot(F); let u = CLIP.ph - c.ctr[i], x, h, t; u -= Math.round(u);
+    if (Math.abs(u) <= d) { x = mil - u / d * A; t = AVANT.talon * cSmooth(Math.min(1, Math.max(0, (u / d - .35) / .65))); h = 0; }
+    else {
+      const m = ((u - d) + 1) % 1 / (1 - 2 * d), b = m * m * (3 - 2 * m) - AVANT.elan * Math.sin(2 * Math.PI * m);
+      x = mil - A + 2 * A * b; h = haut * Math.pow(Math.sin(Math.PI * Math.pow(m, .8)), .9);
+      t = m < .3 ? AVANT.talon + (pli - AVANT.talon) * cSmooth(m / .3) : pli * (1 - cSmooth(Math.min(1, (m - .3) / .6)));
+    }
+    T.addScaledVector(F, x - x0); T.y = ground + fh(i) + h + .07 * Math.sin(t); // (orteils vers le bas : l'articulation remonte d'autant)
+    cIk(B[CF_UPR[i]], B[CF_LWR[i]], f, T, B[CF_LWR[i]].getWorldPosition(new V3()).sub(J[i]).addScaledVector(F, -.35), w); // (le coude reste derrière)
+    cAv.tilt[i] = t;
+  }
+  cAv.w = w;
+}
+// en tout dernier, une fois les pattes placées : l'orientation des pattes avant
+function chatPoignets(ok) {
+  if (!ok) cAv.w = 0; if (cAv.w < .01) return;
+  for (let i = 0; i < 2; i++) cPaw(chatBones[CF[i]], catHead, Y, cAv.tilt[i] * (1 - FR.W[i]), cAv.w); // (au freinage, elles retiennent bien à plat)
+  cAv.w = 0;
 }
 const CLIP_FEET = ['frontFoot.L', 'frontFoot.R', 'rearFoot.L', 'rearFoot.R'];
 const CLIP_P = { idle: {}, walk: {}, run: {} };
@@ -159,7 +190,14 @@ function clipApply(dt, sPl, turn, w, ground) {
   const cR = clipEntre(CLIP.list.trot, CLIP.list.run, wG), kR = wR * CLIP.w; CLIP.hy = CLIP.hy === undefined || kR < .02 ? need[1] : CLIP.hy + (need[1] - CLIP.hy) * Math.min(1, dt * 5);
   const reb = -APPUI.rebond * Math.cos(2 * Math.PI * (CLIP.ph - cR.ctr[0])) * Math.min(1, sPl / 20) * wG - TROTC.rebond * Math.cos(4 * Math.PI * (CLIP.ph - cR.ctr[0])) * (1 - wG) - TROTC.bas * (1 - wG); // (au trot, il rebondit à chaque paire de pattes)
   chatIn.position.y += (need[1] * (1 - wR) + (CLIP.hy + reb) * wR) / chatIn.parent.getWorldScale(new V3()).y * CLIP.w; chatIn.updateMatrixWorld(true);
+  if (kR * wG > .02) { // au galop, le poitrail plongeait jusqu'à poser les coudes : on réduit ce mouvement, autour de la hanche
+    const hy = B.hips.getWorldPosition(new V3()), S = B['frontUpr.L'].getWorldPosition(new V3()).add(B['frontUpr.R'].getWorldPosition(_cv)).multiplyScalar(.5), e = S.y - ground - AVANT.epaule;
+    const P = e * (1 - AVANT.dos) / Math.max(.4, S.dot(catHead) - hy.dot(catHead)) * kR * wG;
+    chatIn.quaternion.premultiply(_pq.setFromAxisAngle(CAT_PITCH_AX, P)); B.neck1.rotateX(-P * .5); B.head.rotateX(-P * .4); chatIn.updateMatrixWorld(true);
+    chatIn.position.y += (hy.y - B.hips.getWorldPosition(S).y) / chatIn.parent.getWorldScale(_pu).y; chatIn.updateMatrixWorld(true);
+  }
   if (kR > .02) clipAppuis(cR, sPl / cad, kR, ground, fh, wG);
+  if (wW * CLIP.w > .02) clipAvant(dt, clipEntre(CLIP.list.walk, cR, wR), sPl / cad, wR, wG, wW * CLIP.w, ground, fh);
   for (let i = 0; i < 4; i++) {
     const f = B[CLIP_FEET[i]], T = f.getWorldPosition(new V3());
     if (T.y >= ground + fh(i) - .002) continue;

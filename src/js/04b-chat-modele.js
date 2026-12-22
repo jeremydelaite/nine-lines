@@ -290,7 +290,7 @@ function chatRoule() {
 function chatRecoit(dt, st, sPl) {
   const B = chatBones, c01 = x => Math.min(1, Math.max(0, x));
   LR.t += dt; let P = 0, drop = 0;
-  const libre = !st.hold && !ledge && !wallN && !st.ride && flipT <= 0 && spinT <= 0 && !(rollBig && T - rollT < .5);
+  const libre = !st.hold && !ledge && !wallN && flipT <= 0 && spinT <= 0 && !(rollBig && T - rollT < .5);
   if (!grounded) {
     let w = 0;
     if (libre && !st.dive && v.y < -5) { // combien de temps avant de toucher ?
@@ -480,7 +480,7 @@ function chatPose(dt, st) {
   // --- surface d'appui : le sol, ou la façade quand il y grimpe / y court
   const onWall = !!(wallN && !grounded && !st.hold && !ledge);
   const roule = rollBig && grounded && T - rollT < .38; if (roule) { cIkW = 0; cAncW = 0; }
-  const surf = mode === 'play' && !sliding && !st.ride && grounded && !st.sitK && flipT <= 0 && spinT <= 0 && !roule; // (les murs ont leur propre système de pattes, plus bas)
+  const surf = mode === 'play' && !sliding && grounded && !st.sitK && flipT <= 0 && spinT <= 0 && !roule; // (les murs ont leur propre système de pattes, plus bas)
   const N = onWall ? wallN : Y, P0 = _cc.copy(p).addScaledVector(N, -1).clone(); // plan d'appui (le chat est une sphère de rayon 1)
   const vPl = v.clone().addScaledVector(N, -v.dot(N)), sPl = vPl.length();
   // allure : pas posés (marche, trot) puis galop au-delà de ~10 u/s ; sur une façade où il court, toujours le galop
@@ -735,7 +735,7 @@ function chatPose(dt, st) {
     }
   }
   // --- au sol, les animations de Meshy donnent la démarche ; on y remet les retouches (virage, regard, poids)
-  const wClip = surf && !onWall && !(st.sitK > .01) && !mi && !st.ride ? 1 : 0;
+  const wClip = surf && !onWall && !(st.sitK > .01) && !mi ? 1 : 0;
   clipApply(dt, sPl, onG ? cTurn : 0, wClip, onG ? P0.y : null);
   if (CLIP.w > .01) {
     const w = CLIP.w;
@@ -743,8 +743,9 @@ function chatPose(dt, st) {
     B.neck_01.rotateY((cBend * .5 + cLook * .5) * w); B.head.rotateY(cLook * .3 * w); B.head.rotateZ(cLean * .35 * w);
     chatIn.updateMatrixWorld(true);
   }
-  chatRecoit(dt, st, sPl); chatBord(dt, onG && !st.ride, sPl); chatCharge(dt, P0.y, sPl); chatPoids(dt, onG && !st.ride && !mi && !(st.sitK > .01) && !sliding, P0.y, sPl); chatAncre(dt, onG && !st.ride && !mi && !(st.sitK > .01) && !sliding ? 1 : 0, P0.y, sPl);
-  if (onG && !st.ride) chatSol(P0.y);
+  chatRecoit(dt, st, sPl); chatBord(dt, onG, sPl); chatCharge(dt, P0.y, sPl); chatPoids(dt, onG && !mi && !(st.sitK > .01) && !sliding, P0.y, sPl); chatAncre(dt, onG && !groundMover && !mi && !(st.sitK > .01) && !sliding ? 1 : 0, P0.y, sPl);
+  if (onG) chatSol(P0.y);
+  chatPoignets(onG);
   // le deuxième modèle a la tête levée dans sa pose d'origine (il regarde en l'air) : on la ramène droit devant
   chatFigures(dt); chatMur(); chatMimiques(dt, st); chatVisage(dt, st);
   chatPas(dt, onG && !roule ? P0.y : null, onWall, sPl);

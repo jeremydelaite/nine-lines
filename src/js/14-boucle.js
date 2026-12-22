@@ -1,4 +1,3 @@
-let crouchK = 0;
 // --- chat : course à 4 pattes, queue à ressorts, oreilles, mimiques au repos ---
 let quadK = 0, quadOn = false, quadLastT = -9, catIdleT = 0, mimic = null, mimicNext = 3.5, earTw = 0, earTwT = 2, tailInit = false;
 let hdX = 0, hdY = 0, hdZ = 0, mouthK = 0;
@@ -52,10 +51,8 @@ function animHero(dt) {
   PELAGE.plancher.value = mode === 'menu' ? PELAGE.accueil : PELAGE.jour + (PELAGE.nuit - PELAGE.jour) * nightAmt; PELAGE.teinte.value = .45 - .25 * nightAmt;
   for (const m of CAT_MATS) m.emissiveIntensity = mode === 'menu' ? .75 : .1 + .9 * nightAmt; // (accueil : souvent à contre-jour, on l'éclaire un peu) // lueur du pelage : surtout la nuit (le jour, il serait délavé)
   // sur un véhicule (voiture, montgolfière, dirigeable) : accroupi, plus bas et plus stable
-  const ride = grounded && groundMover && !sliding && Math.hypot(v.x, v.z) < 9;
-  crouchK += ((ride ? 1 : 0) - crouchK) * Math.min(1, dt * 10);
   floorEase *= Math.exp(-dt * 14); if (floorEase < .005) floorEase = 0;
-  hero.position.copy(p); hero.position.y -= .5 * crouchK + floorEase;
+  hero.position.copy(p); hero.position.y -= floorEase;
   const hold = anchor || zipHit || (sling && sling.pt);
   const running = wallRun && wallN && !grounded && !hold;
   const swingRun = anchor && !grounded && swingWallN && T - swingWallT < .12; // course sur la façade, accroché à la laine
@@ -95,7 +92,7 @@ function animHero(dt) {
   else if (running) face.crossVectors(Y, wallN).multiplyScalar(wallRun);
   else if (wallN && !grounded && !hold) face.copy(Y); // escalade : il grimpe tête en haut
   else if ((backWalk && hs > .5) || (flipT > 0 && flipDir < 0) || (backAir && !grounded)) face.copy(fwdH()); // recule / salto arrière : face à la caméra
-  else if (grounded && !sliding && !ride) face.copy(catHead); // au sol : le corps suit le cap du chat (il ne glisse jamais de côté)
+  else if (grounded && !sliding) face.copy(catHead); // au sol : le corps suit le cap du chat (il ne glisse jamais de côté)
   else if (hs > 1.5) face.copy(hv).normalize();
   upS.lerp(up, 1 - Math.exp(-dt * (zipping ? 22 : 8))).normalize();
   const z = face.clone().addScaledVector(upS, -face.dot(upS));
@@ -111,7 +108,7 @@ function animHero(dt) {
   if (grounded && !catWasG) { landT0 = T; landS = catMinVy < -5 ? Math.min(1, Math.max(.3, (-catMinVy - 4) / 28)) : 0; if (catMinVy < -30 && !sliding) { landK = 1; if (Math.random() < .35) sfx.meow(.4); } catMinVy = 0; }
   if (!grounded && catWasG && v.y > 10 && !hold && !sling) pounceT = T; // il vient de sauter du sol
   catWasG = grounded; landK = Math.max(0, landK - dt * 2.2);
-  const quadWant = (grounded && !sliding && !ride && !hold && !backWalk && hs > (quadOn ? 27 : 33)) || upRun || running || swingRun; // galop
+  const quadWant = (grounded && !sliding && !hold && !backWalk && hs > (quadOn ? 27 : 33)) || upRun || running || swingRun; // galop
   if (quadWant) quadLastT = T; quadOn = quadWant || (quadOn && T - quadLastT < .3 && !sliding && !hold); quadK += ((quadOn ? 1 : 0) - quadK) * Math.min(1, dt * 7);
   const pounce = !grounded && !hold && !wallN && flipT <= 0 && spinT <= 0 && T - pounceT < .45 ? Math.sin((T - pounceT) / .45 * Math.PI) : 0;
   const lk = Math.min(1, landK * 1.6) * (grounded ? 1 : 0);
@@ -217,7 +214,6 @@ function animHero(dt) {
   else if (!grounded && !wallN && T - perfectT < ETOILE.d) { // lâcher parfait : en étoile, toutes pattes dehors
     const k = 1 - (T - perfectT) / .7; aL = aR = W(-1.3 * k); zL = .06 + 1.2 * k; zR = -zL; eL = eR = .05; lL = W(-.55 + 1.1 * k); lR = lL; kL = kR = 1.15 - 1.0 * k; }
   else if (sliding) { aL = aR = W(-1.35); eL = eR = -.1; zL = .2; zR = -.2; lL = lR = W(1.0); kL = kR = .25; } // glisse à plat ventre, pattes avant devant, arrière tendues
-  else if (ride) { aL = aR = W(-.2); eL = eR = .6; lL = lR = W(-1.0); kL = kR = 2.2; } // tapi sur le véhicule
   else if (grounded) {
     phase += dt * (3 + hs * .38) * (hs > .6 ? 1 : 0) * (backWalk ? -1 : 1);
     const k = Math.min(hs / 12, 1);
@@ -241,7 +237,7 @@ function animHero(dt) {
   }
   // --- mimiques : après quelques secondes sans toucher à rien, immobile au sol, collé au mur ou suspendu ---
   const still = !anyKey() && mode === 'play' && flipT <= 0 && spinT <= 0 && !sliding && !zipping && !sling &&
-    ((grounded && hs < 1.5 && !ride) || (cling && wallN) || ledge || (anchor && !grounded)); // au bout de la laine : il se laisse balancer
+    ((grounded && hs < 1.5) || (cling && wallN) || ledge || (anchor && !grounded)); // au bout de la laine : il se laisse balancer
   const where = grounded ? 'sol' : (cling || ledge) ? 'mur' : 'pendu';
   sfx.purr(still && where !== 'pendu' && catIdleT > 2.5 && mode === 'play' ? 1 : 0); // il ronronne quand il se pose un moment
   if (mimic && mimic === ACCU.mimic && mode !== 'menu') mimic = null; // (la pose de l'accueil ne reste pas une fois la partie lancée)
@@ -296,7 +292,7 @@ function animHero(dt) {
   earTw = Math.max(0, earTw - dt * 5);
   const flat = Math.max(earBack, (AIR.pq > .3 || zipping) ? 1 : !grounded && v.y < -22 ? .7 : quadK * .35);
   // le vent de la course les couche peu à peu (elles vibrent à pleine vitesse), le freinage les jette vers l'avant, la réception les plaque : souples, elles rebondissent
-  const vit = v.length(), vent = mode === 'play' && !ride ? Math.min(1, Math.max(0, (vit - 8) / 40)) : 0, choc = landT0 === T ? landS : 0;
+  const vit = v.length(), vent = mode === 'play' ? Math.min(1, Math.max(0, (vit - 8) / 40)) : 0, choc = landT0 === T ? landS : 0;
   if (choc) INER.qv -= INER.qChoc * choc;
   INER.q += INER.qv * dt; INER.qv += (-INER.q * 150 - INER.qv * 8) * dt; // (la queue, plus bas : même ressort, plus lent)
   for (const eg of ears) {
@@ -378,7 +374,7 @@ function animHero(dt) {
     }
     hero.updateMatrixWorld(true);
   }
-  chatPose(dt, { hold, dive, pounce, running, upRun, swingRun, zipping, ride, lk, sitK, mimic }); // le modèle 3D suit le pilote
+  chatPose(dt, { hold, dive, pounce, running, upRun, swingRun, zipping, lk, sitK, mimic }); // le modèle 3D suit le pilote
   if (hold) {
     // longueur réelle du fil : au balancement, la corde peut être plus longue que la distance → elle pend, souple
     const slack = L => anchor ? L + Math.min(Math.max(0, ropeL + .4 - L), L * .006) : L; // un peu de mou, jamais flasque
@@ -536,7 +532,7 @@ function updateHook() { $('hook').style.display = 'none'; }
 let last = performance.now(), figeN = 0;
 function frame(now) {
   requestAnimationFrame(frame);
-  const raw = Math.min((now - last) / 1000, 1 / 20); last = now;
+  const raw = Math.max(0, Math.min((now - last) / 1000, 1 / 20)); last = now;
   // en pause, tout se fige (héros, ville, horloge du jeu, délais) : on ne fait que réafficher l'image ; les 2 premières images servent à cadrer si la page s'ouvre en pause
   figeN = mode === 'pause' ? figeN + 1 : 0;
   if (figeN < 3) {
