@@ -2,7 +2,7 @@
 
 | | Quoi | État |
 |---|---|---|
-| 🐦 | **Nouveaux modèles 3D** | les six passants, les pigeons et les chiens (labrador, corgi) sont faits, ainsi que voitures, taxis et bus ; ensuite camions, camionnettes, motos, métro, mobilier de rue et objets des toits |
+| 🐦 | **Nouveaux modèles 3D** | les six passants, les pigeons et les chiens (labrador, corgi) sont faits, ainsi que tous les véhicules (voitures, taxis, bus, camions, camionnettes, vélos, métro) ; ensuite mobilier de rue et objets des toits |
 | 🧪 | **Contrôle automatique** | vérifier les mouvements du chat après chaque changement, avec le programme du banc d'essai |
 
 ## Déjà fait

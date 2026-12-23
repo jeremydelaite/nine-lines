@@ -80,7 +80,7 @@ Le jeu est **jouable du début à la fin** et encore en développement.
 **Déjà là**
 
 - Les déplacements : balancement, coup de laine, escalade, course sur les murs, glissade, saltos et vrilles.
-- Une ville sur une île : métro aérien, voitures, taxis et bus, passants, chiens, pigeons, parc, chantier avec grue, bateaux, dirigeable.
+- Une ville sur une île : métro aérien, voitures, taxis et bus, passants, chiens, pigeons, parc, chantier avec grue, bateaux, dirigeable, et Miaou Square, le carrefour des écrans géants.
 - Le cycle jour et nuit, avec ses lumières et ses sons, et l'heure de départ au choix.
 - Un chat animé : allures, poses en l'air, mimiques, queue et oreilles qui réagissent au mouvement.
 - La course aux 30 anneaux avec chronomètre et meilleur temps, la balade libre et le tutoriel.
@@ -90,7 +90,7 @@ Le jeu est **jouable du début à la fin** et encore en développement.
 
 **Prévu**
 
-- 🚚 De nouveaux **modèles 3D** : camions, camionnettes, motos, métro, mobilier de rue.
+- 🚚 De nouveaux **modèles 3D** : mobilier de rue, objets des toits.
 
 Le suivi détaillé est dans [la feuille de route](docs/feuille-de-route.md), et tout ce qui a changé dans [les nouveautés](docs/nouveautes.md).
 
@@ -144,4 +144,5 @@ partager, mais **toute utilisation commerciale est interdite**. Les détails son
 
 - Moteur 3D : [three.js](https://threejs.org).
 - Chat, passants, pigeons et chiens : modèles créés avec [Meshy](https://www.meshy.ai), animations Meshy, Blender et code.
-- Bruits de pas : LewisEmmott5 et IENBA sur [Freesound](https://freesound.org) (CC0). Autres bruitages générés avec earshot.
+- Bruits de pas : LewisEmmott5 et IENBA sur [Freesound](https://freesound.org) (CC0).
+  Klaxons : [Julien_Matthey](https://freesound.org/people/Julien_Matthey/sounds/436589/), [FartMuffin](https://freesound.org/people/FartMuffin/sounds/721413/) et [danlucaz](https://freesound.org/people/danlucaz/sounds/513741/) sur Freesound (CC0). Autres bruitages générés avec earshot.

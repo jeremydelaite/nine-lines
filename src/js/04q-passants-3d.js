@@ -13,8 +13,10 @@ const PASSANT_STYLE = {
   ouvrier: { taille: 1.02, vestes: ['#ff8214', '#ff8214', '#d8f02a'] },
   joggeuse: { taille: .97, vestes: ['#22c4dc', '#ff4f9a', '#b06af0', '#ff7a4a', '#a8dc3a', '#f2f2f6'] },
 };
+const VELO = { ped: [.40, -.06], bassin: [1.16, -.4], main: [1.27, .29], bras: .17, tour: 2.6, penche: .2, n: 24 }; // (y, z) dans le repère du vélo ; tour : tours de roue par tour de pédale
+const PV = { a: new V3(), b: new V3(), c: new V3(), d: new V3() };
 function passant3D(nom, nb, trot = 0) { // trot : ce type court toujours (part de course dans ses poses toutes faites)
-  const D = PASSANT_3D[nom], NO = D.os.length, NF = D.nf, NL = NF + PASSANT.n + 1, oct = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), Z = degonfle(oct(D.z), D.brut);
+  const D = PASSANT_3D[nom], NO = D.os.length, NF = D.nf, NV = nom === 'livreur' ? 24 : 0, NL = NF + PASSANT.n + NV + 1, oct = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), Z = degonfle(oct(D.z), D.brut);
   let k = 0;
   const col = (m, c) => { const o = new Int32Array(m * c), n = m * c; for (let j = 0, i = 0; j < c; j++) for (let r = 0, a = 0; r < m; r++, i++) { const z = Z[k + i] | Z[k + n + i] << 8; o[r * c + j] = a += z & 1 ? -(z + 1) / 2 : z / 2; } k += 2 * n; return o; };
   const lots = {};
@@ -36,6 +38,13 @@ function passant3D(nom, nb, trot = 0) { // trot : ce type court toujours (part d
   tour('LeftArm', -.5); tour('RightArm', .5); tour('LeftUpLeg', -.13); tour('RightUpLeg', .13); tour('LeftFoot', .13); tour('RightFoot', -.13);
   const membre = {}; for (const [a, b] of [['LeftArm', 'LeftForeArm'], ['LeftForeArm', 'LeftHand'], ['RightArm', 'RightForeArm'], ['RightForeArm', 'RightHand']]) membre[id(a)] = { nom: a, dir: P0[id(b)].clone().sub(P0[id(a)]).normalize() };
   const TETE = id('Head'), COU = id('Neck'), qT = new THREE.Quaternion(), qR = new THREE.Quaternion(), eT = new THREE.Euler(0, 0, 0, 'YXZ');
+  const ecrire = (lig, i) => { // la matrice de l'os i (Dq, X) dans la texture
+    const e = Dq[i], x = e.x, y = e.y, z = e.z, w = e.w, p0 = P0[i], o = (lig * NO + i) * 12;
+    const a = 1 - 2 * (y * y + z * z), b = 2 * (x * y - z * w), c = 2 * (x * z + y * w), d = 2 * (x * y + z * w), f = 1 - 2 * (x * x + z * z), g = 2 * (y * z - x * w), h = 2 * (x * z - y * w), j = 2 * (y * z + x * w), l = 1 - 2 * (x * x + y * y);
+    tx[o] = a; tx[o + 1] = b; tx[o + 2] = c; tx[o + 3] = X[i].x - (a * p0.x + b * p0.y + c * p0.z);
+    tx[o + 4] = d; tx[o + 5] = f; tx[o + 6] = g; tx[o + 7] = X[i].y - (d * p0.x + f * p0.y + g * p0.z);
+    tx[o + 8] = h; tx[o + 9] = j; tx[o + 10] = l; tx[o + 11] = X[i].z - (h * p0.x + j * p0.y + l * p0.z);
+  };
   // écrit une pose à la ligne « lig » : phase (0 à 1), go (0 debout, 1 en marche), course (0 à 1), vise : { os: [direction, force] }, tete [lacet, tangage]
   M.pose = (lig, phase, go, course, vise, tete) => {
     const fr = (phase - Math.floor(phase)) * NF;
@@ -47,13 +56,33 @@ function passant3D(nom, nb, trot = 0) { // trot : ce type court toujours (part d
       if (pa < 0) { Dq[i].copy(q0); X[i].copy(P0[i]).add(hp); } else { Dq[i].copy(Dq[pa]).multiply(q0); X[i].copy(P0[i]).sub(P0[pa]).applyQuaternion(Dq[pa]).add(X[pa]); }
       if (vise && membre[i] && vise[membre[i].nom]) { const [dir, f] = vise[membre[i].nom]; if (f > .01) Dq[i].slerp(qT.setFromUnitVectors(membre[i].dir, dir), f); }
       if (tete && (i === TETE || i === COU)) Dq[i].premultiply(qT.setFromEuler(eT.set(tete[1] * .5, tete[0] * .5, 0)));
-      const e = Dq[i], x = e.x, y = e.y, z = e.z, w = e.w, p0 = P0[i], o = (lig * NO + i) * 12;
-      const a = 1 - 2 * (y * y + z * z), b = 2 * (x * y - z * w), c = 2 * (x * z + y * w), d = 2 * (x * y + z * w), f = 1 - 2 * (x * x + z * z), g = 2 * (y * z - x * w), h = 2 * (x * z - y * w), j = 2 * (y * z + x * w), l = 1 - 2 * (x * x + y * y);
-      tx[o] = a; tx[o + 1] = b; tx[o + 2] = c; tx[o + 3] = X[i].x - (a * p0.x + b * p0.y + c * p0.z);
-      tx[o + 4] = d; tx[o + 5] = f; tx[o + 6] = g; tx[o + 7] = X[i].y - (d * p0.x + f * p0.y + g * p0.z);
-      tx[o + 8] = h; tx[o + 9] = j; tx[o + 10] = l; tx[o + 11] = X[i].z - (h * p0.x + j * p0.y + l * p0.z);
+      ecrire(lig, i);
     }
   };
+  // à vélo : bassin sur la selle, mains au guidon, pieds sur les pédales (deux segments pliés vers un but) ; arret : 1 = pied droit par terre
+  M.poseVelo = (lig, ph, arret) => {
+    const k = 1 / M.H, os = M.osV || (M.osV = Object.fromEntries(D.os.map((o, i) => [o[0], i]))), rx = (i, a) => Dq[i].setFromAxisAngle(XAX, a);
+    const lie = i => X[i].copy(P0[i]).sub(P0[par[i]]).applyQuaternion(Dq[par[i]]).add(X[par[i]]);
+    const plie = (a, b, c, but, pole) => { // os a → b → c, le bout c va vers « but », le pli part du côté « pole »
+      const l1 = P0[b].distanceTo(P0[a]), l2 = P0[c].distanceTo(P0[b]), d = dl.copy(but).sub(X[a]), L = Math.min(d.length(), (l1 + l2) * .995); d.normalize();
+      const ca = (l1 * l1 + L * L - l2 * l2) / (2 * l1 * L), sa = Math.sqrt(Math.max(0, 1 - ca * ca)), n = hp.copy(pole).addScaledVector(d, -pole.dot(d)).normalize();
+      X[c].copy(X[a]).addScaledVector(d, L); X[b].copy(X[a]).addScaledVector(d, l1 * ca).addScaledVector(n, l1 * sa);
+      for (const [u, w] of [[a, b], [b, c]]) Dq[u].setFromUnitVectors(PV.a.copy(P0[w]).sub(P0[u]).normalize(), PV.b.copy(X[w]).sub(X[u]).normalize());
+    };
+    X[os.Hips].set(0, VELO.bassin[0] * k, VELO.bassin[1] * k); rx(os.Hips, .3);
+    for (const [n, a] of [['Spine', .45], ['Spine1', .6], ['Spine2', .7], ['Neck', .4], ['Head', .06]]) { lie(os[n]); rx(os[n], a); }
+    for (const [c, s] of [['Left', 1], ['Right', -1]]) {
+      const e = os[c + 'Shoulder'], a = os[c + 'Arm'], f = os[c + 'ForeArm'], m = os[c + 'Hand']; lie(e); rx(e, .7); lie(a);
+      plie(a, f, m, PV.c.set(s * .27, VELO.main[0], VELO.main[1]).multiplyScalar(k), PV.d.set(s * .9, -.7, -.3)); Dq[m].copy(Dq[f]);
+      const j = os[c + 'UpLeg'], g = os[c + 'Leg'], t = os[c + 'Foot'], o = os[c + 'ToeBase'], an = ph + (s > 0 ? Math.PI : 0), sol = s < 0 ? arret : 0; // la pédale droite part du haut
+      const inc = (.16 + .22 * Math.sin(an)) * (1 - sol) + .55 * sol, hc = (P0[t].y - .004) * M.H; // la cheville est au-dessus de la pédale, un peu en arrière
+      PV.c.set(s * .17, VELO.ped[0] + Math.cos(an) * VELO.bras + .03 + hc * Math.cos(inc) + .13 * Math.sin(inc), VELO.ped[1] + Math.sin(an) * VELO.bras - .13 * Math.cos(inc) + hc * Math.sin(inc));
+      if (sol > 0) PV.c.lerp(PV.d.set(-.5, .27, -.08), sol);
+      lie(j); plie(j, g, t, PV.c.multiplyScalar(k), PV.d.set(s * .12, .25, 1)); rx(t, inc); lie(o); rx(o, inc * (1 - .7 * sol));
+    }
+    for (let i = 0; i < NO; i++) ecrire(lig, i);
+  };
+  M.velo = NF + PASSANT.n; M.H = PASSANT.H * PASSANT_STYLE[nom].taille; for (let f = 0; f < NV; f++) M.poseVelo(M.velo + f, f / NV * 6.283, 0);
   M.mains = []; // place des mains dans chaque pose toute faite (cabas, mallette, canne)
   for (let f = 0; f < NF; f++) { M.pose(f, f / NF, 1, trot); M.mains.push([X[id('LeftHand')].clone(), X[id('RightHand')].clone()]); }
   M.repos = NL - 1; M.pose(M.repos, 0, 0, 0); M.mains[M.repos] = [X[id('LeftHand')].clone(), X[id('RightHand')].clone()]; // la dernière ligne : debout, immobile
@@ -112,8 +141,9 @@ const PROMENEURS = { n: 70, rayon: 5 };
 // les six modèles, dans l'ordre des types (PED_T)
 const PASSANTS = [];
 for (const [t, nom] of ['livreur', 'cadre', 'mamie', 'ado', 'ouvrier', 'joggeuse'].entries()) if (PASSANT_3D[nom]) {
-  const V = PASSANT_STYLE[nom].vestes; PASSANTS[t] = passant3D(nom, PED_BY[t].length + RP.folk.filter((f, i) => i % 6 === t).length, PED_T[t].run ? PASSANT.foulee : 0); PASSANTS[t].H = PASSANT.H * PASSANT_STYLE[nom].taille;
+  const V = PASSANT_STYLE[nom].vestes; PASSANTS[t] = passant3D(nom, PED_BY[t].length + RP.folk.filter((f, i) => i % 6 === t).length + (t ? 0 : cars.filter(cr => cr.kind === 'velo').length), PED_T[t].run ? PASSANT.foulee : 0); PASSANTS[t].H = PASSANT.H * PASSANT_STYLE[nom].taille;
   const VC = V.map(c => new THREE.Color(c));
+  if (!t) cars.filter(cr => cr.kind === 'velo').forEach((cr, i) => { cr.cVeste = VC[(i * 3 + 2) % VC.length]; cr.cPeau = new THREE.Color().copy(PED_BY[0][i * 5 % PED_BY[0].length].skin); });
   PED_BY[t].forEach((pd, i) => { pd.cVeste = VC[i % VC.length]; pd.cPeau = new THREE.Color().copy(pd.skin); pd.cy = (i * .618) % 1; });
 }
 const PVD = { la: new V3(), lb: new V3(), ra: new V3(), rb: new V3(), m: new THREE.Matrix4(), s: new V3(), t: [0, 0] };

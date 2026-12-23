@@ -15,6 +15,13 @@ La version en ligne est toujours la dernière.
   succès pour le découvrir.
 - **Voitures, taxis et bus en 3D**, avec des feux et des roues animés. Le chat peut se poser sur le capot, le toit ou le
   coffre et se laisser conduire.
+- **Camions, camionnettes et métro en 3D**. Le chat peut se poser sur leur toit, et même sur la cabine du camion.
+- **Livreurs à vélo** à la place des motos : ils pédalent, casque sur la tête, et posent un pied par terre à l'arrêt.
+- **De vraies enseignes** : 36 commerces tenus par des chats (Miaou Market, Chat-warma, Chat-bille-toi, Miaou-shi…), au-dessus
+  des vitrines et sur les façades, éparpillés dans toute la ville.
+- **Miaou Square** : un carrefour couvert de vingt écrans géants, au nord-est du départ. Le chat y est la vedette de toutes
+  sortes de publicités.
+- **Vrais klaxons**, différents selon les véhicules, et une sonnette pour les vélos.
 - **Passants, pigeons et chiens en 3D** : six passants différents dans les rues, sur les toits et au parc ; des pigeons
   qui picorent, s'envolent et reviennent ; des labradors et des corgis.
 - **Succès de rencontres** : faire fuir des pigeons, croiser des chiens, se faire prendre en photo, voyager en taxi et en
@@ -25,6 +32,8 @@ La version en ligne est toujours la dernière.
 
 - Le chat s'assoit comme un vrai chat : pattes avant droites, dos arrondi, queue enroulée autour de lui.
 - La ville est beaucoup plus peuplée, et les passants se contournent.
+- Un peu plus de circulation dans les rues.
+- Les bateaux naviguent plus loin du rivage.
 - Contre un immeuble, il suffit d'avancer pour grimper.
 - La page des commandes est classée par situation, avec des textes plus courts.
 - Les oiseaux ne s'entendent plus que près des pigeons ou du parc.
@@ -33,7 +42,8 @@ La version en ligne est toujours la dernière.
 
 ### Corrigé
 
-- Lance-pierre : un seul fil de laine au lieu de deux, et le chat s'arrête au bord du toit quand il recule pour le tendre.
+- Lance-pierre : un seul fil de laine au lieu de deux, et le chat s'arrête au bord du toit quand il recule pour le tendre. Le fil ne lâche plus
+  quand il descend du trottoir en reculant.
 - Page Skins : les cases ne changent plus de taille quand on choisit un pelage.
 - Les pattes du chat ne s'enfoncent plus dans le sol en pause et à la fin de la course.
 - Les passants ne traversent plus les façades et restent sur le trottoir.

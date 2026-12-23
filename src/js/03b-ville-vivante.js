@@ -97,9 +97,8 @@ const clockHands = [];
   }
 }
 
-// ===== néons et enseignes =====
-// des bandeaux à hauteur de rue et des enseignes verticales en drapeau, avec de faux caractères lumineux ; certaines grésillent
-const NEON_C = ['#ff4f8b', '#5ff6ff', '#ffd23f', '#9be564', '#ff8a3d', '#c98bff'].map(c => new THREE.Color(c));
+// ===== enseignes =====
+// les commerces de 03a : bandeaux sur les façades, enseignes verticales en drapeau (certaines grésillent), et une enseigne au-dessus des vitrines
 const signs = [];
 for (const b of B) {
   const hh = b.max.y - b.min.y, wx = b.max.x - b.min.x, wz = b.max.z - b.min.z;
@@ -110,48 +109,66 @@ for (const b of B) {
     const faceW = nx ? wz : wx, cx = (b.min.x + b.max.x) / 2, cz = (b.min.z + b.max.z) / 2;
     const fx = nx ? (nx < 0 ? b.min.x : b.max.x) : cx, fz = nz ? (nz < 0 ? b.min.z : b.max.z) : cz;
     const tx = nz ? 1 : 0, tz = nx ? 1 : 0; // le long de la façade
-    const col = NEON_C[Math.floor(rnd() * NEON_C.length)], flick = rnd() < .14 ? 1 : 0;
+    rnd(); const flick = rnd() < .14 ? 1 : 0, yaw = Math.atan2(nx, nz); // (le premier tirage ne sert plus : il garde la ville identique)
     if (rnd() < .55) { // bandeau
-      const w = Math.min(faceW * .7, vrnd(8, 22)), h = vrnd(2.4, 3.8), y = vrnd(6, Math.min(34, hh - 6)), off = vrnd(-.25, .25) * (faceW - w);
-      signs.push({ pos: new V3(fx + nx * .3 + tx * off, y, fz + nz * .3 + tz * off), size: new V3(nx ? .5 : w, h, nx ? w : .5), cells: [Math.round(w / 2.2), 1], col, flick });
+      const w = Math.min(faceW * .7, vrnd(8, 22) * .85), h = w / 4 + 0 * vrnd(2.4, 3.8), y = vrnd(6, Math.min(34, hh - 6)), off = vrnd(-.25, .25) * (faceW - w);
+      signs.push({ pos: new V3(fx + nx * .3 + tx * off, y, fz + nz * .3 + tz * off), size: new V3(w, h, .5), yaw, flick });
     } else { // enseigne verticale en drapeau, près d'un angle
       const h = vrnd(8, 16), y = vrnd(h / 2 + 4, Math.min(hh - h / 2 - 2, 40)), off = (rnd() < .5 ? -1 : 1) * (faceW / 2 - 3);
       if (y < h / 2 + 4) continue;
-      signs.push({ pos: new V3(fx + nx * 1.6 + tx * off, y, fz + nz * 1.6 + tz * off), size: new V3(nx ? 3 : .6, h, nx ? .6 : 3), cells: [1, Math.round(h / 2.4)], col, flick });
+      const w = h / 3.5, o = w / 2 + .1; signs.push({ pos: new V3(fx + nx * o + tx * off, y, fz + nz * o + tz * off), size: new V3(w, h, .6), yaw: yaw + Math.PI / 2, haute: true, flick });
     }
+  }
+}
+const signRnd = signs.map(() => rnd() * 100);
+// ces enseignes et celles des vitrines sont éparpillées : jamais deux à moins de ENS_LOIN mètres, et jamais deux fois le même magasin dans le coin
+const ENS_LOIN = 17, ENS_MEME = 90;
+{
+  const bas = B.filter(b => b.t && b.min.y < 1), SW_ = 7.2, cand = []; // au-dessus des vitrines : calé sur les boutiques du shader (03), une tous les 7,2 m
+  signs.forEach((s, i) => cand.push({ s, rang: vhash(s.pos.x, s.pos.z, 26) * .6 + (s.flick ? 0 : .02), gres: signRnd[i] }));
+  for (const b of bas) for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const a0 = nx ? b.min.z : b.min.x, a1 = nx ? b.max.z : b.max.x, f = nx ? (nx > 0 ? b.max.x : b.min.x) : (nz > 0 ? b.max.z : b.min.z);
+    for (let k = Math.ceil(a0 / SW_ - .06); (k + 1) * SW_ < a1 + .45; k++) {
+      const u = (k + .5) * SW_, x = nx ? f + nx * .16 : u, z = nz ? f + nz * .16 : u, t = vhash(k + nx * 17, f + nz * 19, 24), yaw = Math.atan2(nx, nz), haut = b.max.y;
+      if (bas.some(o => o !== b && o.min.x < x + nx * 1.5 && o.max.x > x + nx * 1.5 && o.min.z < z + nz * 1.5 && o.max.z > z + nz * 1.5)) continue; // collé à l'immeuble voisin
+      const s = t < .3 && haut > 14 ? { pos: new V3(x + nx * 1.1, 8.9, z + nz * 1.1), size: new V3(1.9, 6.65, .4), yaw: yaw + Math.PI / 2, flick: t < .03 ? 1 : 0, haute: true } // en drapeau : elle se lit en remontant la rue
+        : t > .9 && haut > 26 && u - 8 > a0 && u + 8 < a1 ? { pos: new V3(x + nx * .1, 11.5 + 4.6 * Math.floor((t - .9) * 29), z + nz * .1), size: new V3(14.4, 3.6, .5), yaw, flick: 0 } // grand bandeau de façade
+          : { pos: new V3(x, 4.73, z), size: new V3(5.2, 1.3, .32), yaw, flick: 0 };
+      cand.push({ s, rang: vhash(k + nx * 11, f + nz * 13, 23), gres: t * 100 });
+    }
+  }
+  cand.sort((a, b) => a.rang - b.rang); signs.length = signRnd.length = 0;
+  for (const { s, gres } of cand) {
+    if (sousEcran(s.pos.x, s.pos.y, s.pos.z, 4)) continue;
+    const pris = new Set(); let serre = false;
+    for (const o of signs) { const d = Math.hypot(o.pos.x - s.pos.x, o.pos.z - s.pos.z); if (d < ENS_LOIN) { serre = true; break; } if (d < ENS_MEME) pris.add(o.num); }
+    if (serre) continue;
+    const L = s.haute ? 32 : ENSEIGNES.length, n0 = Math.floor(vhash(s.pos.x, s.pos.z, 27) * L); let num = n0; // (32 : celles qui ont un nom court)
+    for (let k = 0; k < L; k++) if (!pris.has((n0 + k * 5) % L)) { num = (n0 + k * 5) % L; break; }
+    s.num = num; s.uv = s.haute ? ENS_HAUT[num] : ENS_COUCHE[num]; signs.push(s); signRnd.push(gres);
   }
 }
 const neonU = { value: 1 };
 const signGeo = new THREE.BoxGeometry(1, 1, 1);
-const cellAttr = new Float32Array(signs.length * 4);
-signs.forEach((s, i) => { cellAttr.set([s.cells[0], s.cells[1], rnd() * 100, s.flick], i * 4); });
-signGeo.setAttribute('sg', new THREE.InstancedBufferAttribute(cellAttr, 4));
+const cellAttr = new Float32Array(signs.length * 4), fxAttr = new Float32Array(signs.length * 2);
+signs.forEach((s, i) => { cellAttr.set(s.uv, i * 4); fxAttr.set([signRnd[i] || 0, s.flick], i * 2); });
+signGeo.setAttribute('cadre', new THREE.InstancedBufferAttribute(cellAttr, 4)); signGeo.setAttribute('gres', new THREE.InstancedBufferAttribute(fxAttr, 2));
 const signMat = new THREE.ShaderMaterial({
-  uniforms: { ...fogU, neon: neonU, time: { value: 0 } },
-  vertexShader: `attribute vec4 sg; varying vec3 vW; varying vec2 vUv; varying vec4 vS; varying vec3 vC; varying float vF; varying vec3 vN;
-    void main(){ vUv=uv; vS=sg; vC=vec3(1.);
-      #ifdef USE_INSTANCING_COLOR
-      vC=instanceColor;
-      #endif
-      vN=normalize(mat3(instanceMatrix)*normal);
+  uniforms: { ...fogU, neon: neonU, time: { value: 0 }, atlas: { value: ensTex } },
+  // le texte est sur les deux grandes faces ; la tranche prend la couleur du bord (encre)
+  vertexShader: `attribute vec4 cadre; attribute vec2 gres; varying vec3 vW; varying vec2 vUv; varying vec2 vS; varying float vF;
+    void main(){ vUv=cadre.xy+cadre.zw*(abs(normal.z)>.5?uv:vec2(.004)); vS=gres;
       vec4 w=modelMatrix*instanceMatrix*vec4(position,1.); vW=w.xyz; vec4 mv=viewMatrix*w; vF=-mv.z; gl_Position=projectionMatrix*mv; }`,
-  fragmentShader: `uniform vec3 fogCol; uniform float fogNear, fogFar, neon, time; varying vec2 vUv; varying vec4 vS; varying vec3 vC; varying float vF; varying vec3 vN; varying vec3 vW;
+  fragmentShader: `uniform sampler2D atlas; uniform vec3 fogCol; uniform float fogNear, fogFar, neon, time; varying vec2 vUv; varying vec2 vS; varying float vF; varying vec3 vW;
     ${FOGF}
-    float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
     void main(){
-      vec2 g=vUv*vS.xy; vec2 id=floor(g), f=fract(g);
-      vec2 px=floor(vec2(f.x*4.,f.y*6.)); bool inG=px.x>0.&&px.x<4.&&px.y>0.&&px.y<6.;
-      float on=inG?step(.42,h(id*7.3+px+vS.z)):0.;
-      float frame=1.-step(.05,min(min(vUv.x,1.-vUv.x),min(vUv.y,1.-vUv.y))*min(vS.x,vS.y+2.));
-      float lit=max(on,frame);
-      float fl=vS.w>.5?step(.25,fract(sin(floor(time*9.+vS.z))*91.7)):1.; // grésillement
-      vec3 bg=vec3(.08,.04,.15);
-      vec3 c=mix(bg,vC*(.55+.9*neon),lit*fl);
+      float fl=vS.y>.5?mix(.4,1.,step(.25,fract(sin(floor(time*9.+vS.x))*91.7))):1.; // grésillement
+      vec3 c=texture2D(atlas,vUv).rgb*(.86-.04*neon)*fl;
       gl_FragColor=vec4(mix(c,fogMix(c,fogCol,fogNear,fogFar,vF,vW),.75),1.); }`,
 });
 const signI = new THREE.InstancedMesh(signGeo, signMat, signs.length); signI.frustumCulled = false; scene.add(signI);
-signs.forEach((s, i) => { M4.compose(s.pos, Q0, s.size); signI.setMatrixAt(i, M4); signI.setColorAt(i, s.col); });
-signI.instanceMatrix.needsUpdate = true; signI.instanceColor.needsUpdate = true;
+signs.forEach((s, i) => { M4.compose(s.pos, QT.setFromAxisAngle(Y, s.yaw), s.size); signI.setMatrixAt(i, M4); });
+signI.instanceMatrix.needsUpdate = true;
 
 // ===== voitures =====
 // elles roulent sur toutes les avenues (sauf celles du parc) et font demi-tour au bord de l'île
@@ -167,75 +184,45 @@ for (const rd of ROADS) for (let k = 0; k < 11; k++) {
   const d = rnd() < .5 ? 1 : -1;
   cars.push({ rd, d, s: vrnd(-RL, RL), sp: vrnd(10, 17), c: CAR_C[Math.floor(rnd() * CAR_C.length)] });
 }
+// un peu plus de circulation : 8 véhicules de plus par rue (sans toucher au hasard de la ville : rien d'autre ne change)
+ROADS.forEach((rd, r) => { for (let k = 0; k < 8; k++) { const n = r * 8 + k, f = q => (n * q + .37) % 1; cars.push({ rd, d: (n + r) % 2 ? 1 : -1, s: (f(.618034) * 2 - 1) * RL, sp: 10 + 7 * f(.754878), c: CAR_C[n * 5 % CAR_C.length] }); } });
 // gabarits : voiture, bus, camion (tirés à part du hasard de la ville : rien d'autre ne change)
 // L longueur, W largeur, H hauteur de la caisse, y0 garde au sol
 // (capot : hauteur du capot ; toit : hauteur du toit, et où il commence et finit)
-const VEH = { citadine: { L: 4.8, W: 2.3, H: 1.1, y0: .3, capot: 1.2, toit: [2.15, -1.85, .5] }, berline: { L: 5.6, W: 2.3, H: 1.1, y0: .3, capot: 1.2, toit: [2.1, -1.55, .8] }, van: { L: 5.6, W: 2.4, H: 2.3, y0: .4 }, moto: { L: 2.1, W: .8, H: .9, y0: .35 },
-  bus: { L: 12.6, W: 2.9, H: 3.4, y0: .35 }, truck: { L: 9.5, W: 2.7, H: 3.3, y0: .45 } };
-const TAXI_C = new THREE.Color('#ffd23f'), VAN_C = [new THREE.Color('#f2efe8'), new THREE.Color('#3a6ad8'), new THREE.Color('#e0533d')];
-const BUS_C = new THREE.Color('#e0533d'), TRUCK_C = [new THREE.Color('#f2e6ff'), new THREE.Color('#5ff6ff'), new THREE.Color('#ff8a3d')];
+const VEH = { citadine: { L: 4.8, W: 2.3, H: 1.1, y0: .3, capot: 1.2, toit: [2.15, -1.85, .5] }, berline: { L: 5.6, W: 2.3, H: 1.1, y0: .3, capot: 1.2, toit: [2.1, -1.55, .8] }, van: { L: 5.6, W: 2.4, H: 2.3, y0: .4, capot: 1.3, toit: [2.7, -2.75, .95, 1.08] }, velo: { L: 2.4, W: .7, H: 1, y0: .1, capot: 1.02, toit: [1.68, -1.16, -.54, .34] },
+  bus: { L: 12.6, W: 2.9, H: 3.4, y0: .35 }, truck: { L: 9.5, W: 2.7, H: 3.3, y0: .45, capot: 2.9, toit: [3.75, -4.7, 1.86, 1.35] } };
+const TAXI_C = new THREE.Color('#ffd23f'), VAN_C = [new THREE.Color('#d6cfc2'), new THREE.Color('#3a6ad8'), new THREE.Color('#e0533d')];
+const BUS_C = new THREE.Color('#e0533d'), TRUCK_C = [new THREE.Color('#8f63ea'), new THREE.Color('#2aa9c9'), new THREE.Color('#ff8a3d')];
 cars.forEach((cr, i) => {
   const h = (i * 7919 + 13) % 100;
-  cr.kind = h < 8 ? 'bus' : h < 15 ? 'truck' : h < 25 ? 'van' : h < 40 ? 'taxi' : h < 49 ? 'moto' : 'car';
-  cr.modele = cr.kind === 'car' ? (i % 5 < 3 ? 'citadine' : 'berline') : cr.kind === 'taxi' || cr.kind === 'bus' ? cr.kind : null; cr.dim = VEH[cr.modele === 'taxi' ? 'berline' : cr.modele || cr.kind];
+  cr.kind = h < 8 ? 'bus' : h < 15 ? 'truck' : h < 25 ? 'van' : h < 40 ? 'taxi' : h < 49 ? 'velo' : 'car';
+  cr.modele = cr.kind === 'car' ? (i % 5 < 3 ? 'citadine' : 'berline') : { van: 'camionnette', truck: 'camion' }[cr.kind] || cr.kind; cr.dim = VEH[cr.kind === 'taxi' ? 'berline' : VEH[cr.kind] ? cr.kind : cr.modele];
   if (cr.kind === 'taxi') cr.c = TAXI_C;
   if (cr.kind === 'van') { cr.c = VAN_C[i % 3]; cr.sp = Math.min(cr.sp, 15); }
-  if (cr.kind === 'moto') cr.sp *= 1.15;
+  cr.voie = cr.kind === 'velo' ? 6.75 : 4.2; // distance au milieu de la rue : les vélos roulent près du trottoir
+  if (cr.kind === 'velo') cr.sp = 6.5 + i % 4 * .7;
   if (cr.kind === 'bus') { cr.c = BUS_C; cr.sp = Math.min(cr.sp, 12); }
   if (cr.kind === 'truck') { cr.c = TRUCK_C[i % 3]; cr.sp = Math.min(cr.sp, 13); }
 });
-const carBody = inst(new THREE.BoxGeometry(1, 1, 1), toon(0xffffff), cars.length, 1);
-const carTop = inst(new THREE.BoxGeometry(1, 1, 1), toon(0x2a2250), cars.length);
-// roues (4 par véhicule, 2 pour une moto)
-const carWheel = inst(new THREE.CylinderGeometry(.4, .4, .3, 10), toon(0x1a1622), cars.length * 4, 1.15);
-const WQ = new THREE.Quaternion(), WQ2 = new THREE.Quaternion(), ZAXW = new V3(0, 0, 1);
-const carLight = inst(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), cars.length * 2);
-const HEAD = new THREE.Color('#fff2a8'), TAIL = new THREE.Color('#ff3a4a');
-const vS = new V3(), lightS = new V3(1.9, .3, .15);
-// le contour noir de la carrosserie est un peu plus grand (épaisseur fixe, pas proportionnelle)
-carBody.set = (i, pos, q, s, c) => {
-  M4.compose(pos, q, s); carBody.m.setMatrixAt(i, M4); carBody.m.setColorAt(i, c);
-  M4.compose(pos, q, SC.copy(s).addScalar(.25)); carBody.o.setMatrixAt(i, M4);
-};
+// au départ, personne n'est dans personne : dans chaque file, on écarte ceux qui se touchent
+for (const rd of ROADS) for (const d of [1, -1]) for (const velo of [true, false]) {
+  const L = cars.filter(c => c.rd === rd && c.d === d && (c.kind === 'velo') === velo).sort((a, b) => a.s - b.s);
+  for (let k = 1; k < L.length; k++) L[k].s = Math.max(L[k].s, L[k - 1].s + (L[k].dim.L + L[k - 1].dim.L) / 2 + 3);
+  for (let k = L.length - 1, m = RL; k >= 0; k--) { L[k].s = Math.min(L[k].s, m); if (k) m = L[k].s - (L[k].dim.L + L[k - 1].dim.L) / 2 - 3; }
+}
 function updateCars(dt) {
   vehiculesDebut();
   cars.forEach((cr, i) => {
     cr.s += cr.d * cr.sp * dt * (cr.go ?? 1); // go : freinage quand le héros est devant (13e-ville-reagit.js)
     if (cr.s > RL || cr.s < -RL) { cr.d = -cr.d; cr.s = Math.max(-RL, Math.min(RL, cr.s)); } // demi-tour au bout de l'île
-    const lane = cr.d * 4.2, along = cr.rd.ax;
-    const D = cr.dim, k = cr.kind;
+    const lane = cr.d * cr.voie, along = cr.rd.ax;
     QT.setFromAxisAngle(Y, along === 'z' ? (cr.d > 0 ? 0 : Math.PI) : (cr.d > 0 ? Math.PI / 2 : -Math.PI / 2));
-    const fwd = SC.set(0, 0, 1).applyQuaternion(QT).clone();
     if (along === 'z') PO.set(cr.rd.c - lane, 0, cr.s); else PO.set(cr.s, 0, cr.rd.c + lane);
     const base = PO.clone();
     cr.x = base.x; cr.z = base.z; cr.q = (cr.q || new THREE.Quaternion()).copy(QT); // (13d s'en sert pour les ombres)
-    if (cr.modele) { vehiculePose(cr, base, QT, dt); return; } // modèle 3D (04v)
-    if (k === 'truck') { // camion : grande remorque à l'arrière, cabine sombre à l'avant
-      carBody.set(i, PO.set(base.x - fwd.x * 1.3, D.y0 + D.H / 2, base.z - fwd.z * 1.3), QT, vS.set(D.W, D.H, D.L - 2.6), cr.c);
-      carTop.set(i, PO.set(base.x + fwd.x * (D.L / 2 - 1.25), D.y0 + 1.15, base.z + fwd.z * (D.L / 2 - 1.25)), QT, vS.set(D.W - .1, 2.3, 2.4));
-    }
-    else if (k === 'van') { // camionnette : caisse haute, pare-brise sombre à l'avant
-      carBody.set(i, PO.set(base.x, D.y0 + D.H / 2, base.z), QT, vS.set(D.W, D.H, D.L), cr.c);
-      carTop.set(i, PO.set(base.x + fwd.x * (D.L / 2 - .55), D.y0 + D.H * .7, base.z + fwd.z * (D.L / 2 - .55)), QT, vS.set(D.W + .04, D.H * .35, 1.2));
-    }
-    else if (k === 'moto') { // moto : petit corps, pilote (buste sombre) penché dessus
-      carBody.set(i, PO.set(base.x, .75, base.z), QT, vS.set(.55, .5, 1.7), cr.c);
-      carTop.set(i, PO.set(base.x - fwd.x * .15, 1.45, base.z - fwd.z * .15), QT, vS.set(.6, .9, .55));
-    }
-    // roues : elles tournent avec la distance parcourue
-    const rot = cr.s * cr.d / .4, isM = k === 'moto', wr = isM ? .85 : 1;
-    WQ.copy(QT).multiply(WQ2.setFromAxisAngle(ZAXW, Math.PI / 2)).multiply(QL.setFromAxisAngle(Y, rot));
-    const ax2 = D.L / 2 - (isM ? .35 : k === 'truck' ? 1.6 : .95), lw = isM ? 0 : D.W / 2 - .05;
-    const rx = -fwd.z, rz = fwd.x; let w = 0;
-    for (const a of [1, -1]) for (const sd of (isM ? [0, 0] : [1, -1])) {
-      const sc = isM && w % 2 ? SC.set(0, 0, 0) : SC.set(wr, isM ? .5 : 1, wr);
-      carWheel.set(i * 4 + w++, PO.set(base.x + fwd.x * ax2 * a + rx * lw * sd, .4 * wr, base.z + fwd.z * ax2 * a + rz * lw * sd), WQ, sc);
-    }
-    const hl = D.L / 2 + .05, ly = k === 'moto' ? .95 : D.y0 + .55;
-    carLight.set(i * 2, PO.set(base.x + fwd.x * hl, ly, base.z + fwd.z * hl), QT, lightS, HEAD);
-    carLight.set(i * 2 + 1, PO.set(base.x - fwd.x * hl, ly, base.z - fwd.z * hl), QT, lightS, TAIL);
+    vehiculePose(cr, base, QT, dt); // modèle 3D (04v)
   });
-  vehiculesFin(); carBody.done(); carTop.done(); carLight.done(); carWheel.done();
+  vehiculesFin();
 }
 
 // ===== piétons =====
@@ -362,6 +349,7 @@ function updatePeds(dt) {
       const fl = pd.flT > 0 ? 1 : 0; pPart(pedFlash, nPh++, PLH.x, PLH.y + .12, PLH.z + .12, null, fl, fl, fl);
     }
   });
+  cyclistes(); // (04v : le livreur sur son vélo)
   habitantsToits(dt); // (04q : ils se dessinent avec les passants)
   for (const M of PASSANTS) if (M) M.fin();
   pedPhone.m.count = pedFlash.m.count = nPh; pedPhone.done(); pedFlash.done();

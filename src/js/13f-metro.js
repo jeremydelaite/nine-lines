@@ -154,25 +154,11 @@ for (const st of stations) {
   }
 }
 
-// --- le train : 4 voitures (caisse argentée, bande rose, vitres qui s'allument la nuit, phares sur la motrice)
+// --- le train : 4 voitures en 3D (modèles dans 04u ; une cabine à chaque bout, baies qui s'allument la nuit)
 const CAR_L = 13, CAR_W = 3.4, CAR_H = 3.8, CAR_GAP = 1.2, NCAR = 4;
-const winMat = new THREE.MeshBasicMaterial({ color: 0x9fd8ff });
-const headMat = new THREE.MeshBasicMaterial({ color: 0xfff2a8 });
-const trainCars = [];
-for (let k = 0; k < NCAR; k++) {
-  const g = new THREE.Group();
-  const body = inked(new THREE.Mesh(new THREE.BoxGeometry(CAR_L, CAR_H, CAR_W), toon(0xdedaf0)), 1.03, 1.05, 1.08);
-  body.position.y = CAR_H / 2 + .35; g.add(body);
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(CAR_L - .6, .35, CAR_W - .5), toon(0x8a84b0)); roof.position.y = CAR_H + .5; g.add(roof);
-  const stripe = new THREE.Mesh(new THREE.BoxGeometry(CAR_L + .02, .45, CAR_W + .04), toon(0xff4f8b)); stripe.position.y = 1.3; g.add(stripe);
-  const win = new THREE.Mesh(new THREE.BoxGeometry(CAR_L - 1.2, 1.1, CAR_W + .06), winMat); win.position.y = 2.8; g.add(win);
-  for (const dx of [-3.2, 3.2]) { const door = new THREE.Mesh(new THREE.BoxGeometry(1.5, 2.9, CAR_W + .08), toon(0x5b5486)); door.position.set(dx, 2.0, 0); g.add(door); }
-  for (const dx of [-4.5, 4.5]) { const bogie = new THREE.Mesh(new THREE.BoxGeometry(2.6, .5, CAR_W - .6), toon(0x2a2250)); bogie.position.set(dx, .25, 0); g.add(bogie); }
-  if (k === 0) for (const dz of [-1, 1]) { const hl = new THREE.Mesh(new THREE.BoxGeometry(.1, .4, .6), headMat); hl.position.set(CAR_L / 2 + .02, 1.4, dz * 1.1); g.add(hl); }
-  g.traverse(o => { if (o.isMesh && o.material !== inkMat && o.material !== winMat && o.material !== headMat) o.castShadow = true; });
-  scene.add(g);
-  trainCars.push({ g, b: mover(CAR_L / 2, CAR_H / 2 + .2, CAR_W / 2) });
-}
+const trainCars = [], METRO_M = { tete: vehicule3D('metroTete', 2, true), voiture: vehicule3D('metro', NCAR - 2, true) };
+for (let k = 0; k < NCAR; k++) trainCars.push({ g: new THREE.Object3D(), b: mover(CAR_L / 2, CAR_H / 2 + .2, CAR_W / 2) });
+const METRO_L = [new THREE.Color('#fff2b8'), new THREE.Color('#ff2a40')]; // lanternes : blanches devant, rouges derrière
 const train = { s: stations[0].s, sp: 0, dwell: 4, last: 0, at: 0 };
 const VMAX = 24, ACC = 6, DWELL = 6;
 const tPos = {};
@@ -193,14 +179,16 @@ function updateMetro(dt) {
     if (nd < .5 && train.sp < 2) { train.s = stations[ni].s; train.sp = 0; train.dwell = DWELL; train.at = train.last = ni; }
   }
   train.s = (train.s + train.sp * dt) % mLen;
+  for (const m in METRO_M) METRO_M[m].debut();
   trainCars.forEach((c, k) => {
     metroAt(train.s - CAR_L / 2 - k * (CAR_L + CAR_GAP), tPos);
-    c.g.position.set(tPos.x, DECK + .25, tPos.z); c.g.rotation.y = Math.atan2(-tPos.hz, tPos.hx);
+    c.g.position.set(tPos.x, DECK + .25, tPos.z); c.g.rotation.y = Math.atan2(tPos.hx, tPos.hz) + (k === NCAR - 1 ? Math.PI : 0); c.g.updateMatrix();
+    const bout = k === 0 || k === NCAR - 1; METRO_M[bout ? 'tete' : 'voiture'].place(c.g.matrix, Math.hypot(tPos.x - camera.position.x, DECK - camera.position.y, tPos.z - camera.position.z) < 75, METRO_L[k ? 1 : 0], 0);
     const alongX = Math.abs(tPos.hx) > .7, turning = Math.abs(tPos.hx) > .2 && Math.abs(tPos.hz) > .2;
     const hx = turning ? 4.5 : alongX ? CAR_L / 2 : CAR_W / 2, hz = turning ? 4.5 : alongX ? CAR_W / 2 : CAR_L / 2;
     placeMover(c.b, tPos.x, DECK + .25 + .35 + CAR_H / 2, tPos.z, dt, hx, CAR_H / 2 + .15, hz);
   });
-  winMat.color.setRGB(.55 + .45 * nightAmt, .75 + .2 * nightAmt, .9 - .25 * nightAmt);
+  for (const m in METRO_M) METRO_M[m].fin();
   // son : roulement sourd et claquements des joints de rail, selon la vitesse et la distance
   if (ac && sfxOut && noiseBuf) {
     if (!rumbleG) {

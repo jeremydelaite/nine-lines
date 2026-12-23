@@ -103,7 +103,7 @@ function collideEll() {
   }
 }
 // tombé à l'eau : gerbe, PLOUF, et on remonte sur le quai le plus proche
-const SEA_LIM = ISL + 80;
+const SEA_LIM = ISL + 116;
 let ploufT = -9;
 function plouf() {
   const x = p.x, z = p.z;
@@ -500,7 +500,8 @@ function trySling() {
   return true;
 }
 function slingStep() {
-  if (!grounded) { sling = null; return; } // un saut ou une chute du toit détend le fil
+  // un saut ou une vraie chute détend le fil ; descendre d'un trottoir ou d'une marche, non (les pattes ne quittent le sol qu'un instant)
+  if (grounded) sling.sol = T; else if (v.y > 3 || T - (sling.sol ?? T) > .45) { sling = null; return; }
   if (sling.b) { // accroché à un objet mobile : le point suit ; l'objet disparaît (ou change) → le fil lâche
     const b = sling.b;
     if (b.on === false || (b.car || b.ped || b) !== sling.who) { sling = null; return; }

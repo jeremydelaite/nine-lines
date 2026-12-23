@@ -1,14 +1,14 @@
 // ---------- bateaux : un ferry, une péniche et des vedettes autour de l'île ----------
 // Les quatre ponts coupent le tour de l'île en quatre bassins : dans chacun, un gros bateau fait la navette sur la
-// voie proche du quai (il s'arrête à chaque bout, fait demi-tour) et une vedette file sur la voie du large.
+// voie intérieure, à 50 m du quai (il s'arrête à chaque bout, fait demi-tour) et une vedette file sur la voie du large.
 // Tout est tangible : pont, cabine, conteneurs sont des boîtes mobiles calées sur la coque,
-// on s'y pose depuis le quai d'un saut ou d'un coup de laine, et le bateau nous emporte. Tomber à côté : PLOUF.
+// on s'y pose avec de l'élan ou depuis un pont, et le bateau nous emporte. Tomber à côté : PLOUF.
 const WATER_Y = -2;
 const boats = [];
 {
   // tour de l'île à la distance d du bord : carré arrondi, parcouru dans le sens nord à partir du milieu du côté est
   const loopPts = d => {
-    // virage centré à 8 m en retrait du coin de l’île : même la péniche (42 m) contourne le coin à ~10 m du quai
+    // virage centré à 8 m en retrait du coin de l’île : la péniche (42 m) contourne le coin en gardant sa distance
     const H = ISL + d, rc = d + 8, pts = [], step = 2;
     const line = (x0, z0, x1, z1) => { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(L / step); for (let i = 0; i < n; i++) pts.push([x0 + (x1 - x0) * i / n, z0 + (z1 - z0) * i / n]); };
     const arc = (cx, cz, a0, a1) => { const n = Math.ceil(Math.abs(a1 - a0) * rc / step); for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * i / n; pts.push([cx + rc * Math.cos(a), cz + rc * Math.sin(a)]); } };
@@ -34,7 +34,7 @@ const boats = [];
     const s = [0]; for (let i = 1; i < out.length; i++) s.push(s[i - 1] + Math.hypot(out[i][0] - out[i - 1][0], out[i][1] - out[i - 1][1]));
     return { pts: out, s, L: s[s.length - 1] };
   };
-  const inner = loopPts(20), outer = loopPts(42);
+  const inner = loopPts(50), outer = loopPts(78); // distance au bord de l'île : les bateaux restent au large
   const segs = [0, 1, 2, 3].map(i => ({ near: segOf(inner, i, (i + 1) % 4, 60), far: segOf(outer, i, (i + 1) % 4, 70) }));
 
   // --- les modèles : groupes de boîtes en repère local (x vers l'avant), plus leurs boîtes tangibles

@@ -75,6 +75,17 @@ for (const L of [B, deco]) for (let k = L.length - 1; k >= 0; k--) { const b = L
 const SITE = { x: 7 * P, z: 2 * P }; // en périphérie, près du bord est de l’île
 const inSite = (x, z, m = 0) => Math.abs(x - SITE.x) < BS / 2 + m && Math.abs(z - SITE.z) < BS / 2 + m;
 for (const L of [B, deco]) for (let k = L.length - 1; k >= 0; k--) { const b = L[k]; if (inSite((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2)) L.splice(k, 1); }
+// Miaou Square : le carrefour des grands écrans, au nord-est du départ, entre quatre angles de 70 à 108 m de haut (images : 03a3)
+// [façade tournée vers x, vers z, milieu le long de la façade, hauteur du milieu, largeur, hauteur, publicité]
+const SQUARE = { x: P * 1.5, z: -P / 2 }, SQ_R = 15; // SQ_R : du milieu de la rue aux façades
+const ECRANS = [
+  [1, 0, -74, 25, 20, 30, 'film'], [1, 0, -74, 52, 20, 20, 'fm'], [1, 0, -17.5, 16, 27, 13.5, 'square'], [1, 0, -17.5, 42, 22, 33, 'mode'], [1, 0, -109, 20, 28, 14, 'burger'],
+  [0, 1, 116, 23, 18, 27, 'parfum'], [0, 1, 116, 48, 18, 18, 'lune'], [0, 1, 166, 13.5, 18, 9, 'soda'], [0, 1, 166, 34, 18, 27, 'hotel'], [0, 1, 94, 23, 16, 24, 'assur'], [0, 1, 188, 17, 16, 8, 'metro'],
+  [0, -1, 111.5, 17, 27, 13.5, 'pattes'], [0, -1, 111.5, 34, 26, 13, 'soda'], [0, -1, 166, 24, 18, 27, 'assur'], [0, -1, 166, 49, 18, 18, 'poil'], [0, -1, 188, 15, 16, 8, 'laine'],
+  [-1, 0, -79, 17, 28, 14, 'burger'], [-1, 0, -79, 40, 26, 26, 'lune'], [-1, 0, -20, 27, 22, 33, 'film'], [-1, 0, 15, 19, 28, 14, 'metro'],
+].map(([nx, nz, u, y, w, h, pub]) => ({ nx, nz, u, y, w, h, pub, x: nx ? SQUARE.x - nx * SQ_R : u, z: nz ? SQUARE.z - nz * SQ_R : u }));
+// ce point est-il sous un écran ? (ni clim, ni balcon, ni enseigne à cet endroit)
+const sousEcran = (x, y, z, m = 1.5) => ECRANS.some(e => Math.abs(y - e.y) < e.h / 2 + m && (e.nx ? Math.abs(x - e.x) < 2.5 && Math.abs(z - e.u) < e.w / 2 + m : Math.abs(z - e.z) < 2.5 && Math.abs(x - e.u) < e.w / 2 + m));
 // jour / nuit : luminosité générale et part de nuit (fenêtres allumées, néons), réglées par le cycle (03b-ville-vivante.js)
 const lumU = { value: 1 }, nightU = { value: .35 };
 
@@ -145,7 +156,7 @@ void main(){ vec3 n=normalize(vN); float l=dot(n,sunDir);
    c=mix(c,shopIn,shopW);
    c=mix(c,vec3(.12,.08,.2),door*shopW);
    if(yy>3.35&&yy<4.05) c=mix(awC*lum,vec3(.97,.95,.92)*lum,step(.5,fract(su*9.)))*(yy<3.5?.75:1.);
-   if(yy>=4.05) c=mix(vec3(.12,.08,.2),awC*(.6+.9*night),step(.3,su)*step(su,.7)*step(4.15,yy)*step(yy,4.5));
+   if(yy>=4.05) c=vec3(.12,.08,.2); // (les enseignes sont posées dessus : 03a, 03b)
   } else if(vW.y>4.&&(id.y+Rw.w+.045)*fh<vW.y+topd-1.3){ // la rangée du haut n'existe que si elle tient entière sous la corniche
    float inW=step(Rw.x,f.x)*step(f.x,Rw.y)*step(Rw.z,f.y)*step(f.y,Rw.w);
    float fr=ty==2?.02:.045;
@@ -229,7 +240,7 @@ const cityBM = boxes(B.concat(deco).map(b => ({ pos: b.min.clone().add(b.max).mu
           const at = (out, y, su, sy, so, c) => {
             const pos = new V3(); pos[ax] = face + s * out; pos[along] = u; pos.y = y;
             const size = new V3(); size[ax] = so; size[along] = su; size.y = sy;
-            att.push({ pos, size, q: Q0, c });
+            if (!sousEcran(pos.x, pos.y, pos.z)) att.push({ pos, size, q: Q0, c });
           };
           if (stack && fl <= stackTop) { // balcon : dalle + garde-corps
             at(.55, yw - .12, CW * .86, .26, 1.1, b.c.clone().multiplyScalar(.8));

@@ -32,7 +32,7 @@ function parkMover(b) { b.on = false; b.vel.set(0, 0, 0); b.ctr.set(0, -900, 0);
 const CAR_POOL = [], PED_POOL = [];
 for (let i = 0; i < 48; i++) {
   const b = mover(1.15, 1.15, 2.2);
-  b.hit = (vin) => { const cr = b.car; if (!cr) return; if (vin > 18) { cr.cur = 0; cr.stopT = T + 2.5; honk(0, true); } };
+  b.hit = (vin) => { const cr = b.car; if (!cr) return; if (vin > 18) { cr.cur = 0; cr.stopT = T + 2.5; if (cr.kind === 'velo') sonnette(0); else honk(0, true, cr); } };
   CAR_POOL.push(b);
 }
 for (let i = 0; i < 36; i++) {
@@ -43,12 +43,16 @@ for (let i = 0; i < 36; i++) {
   };
   PED_POOL.push(b);
 }
-const carPos = (cr, out) => { const lane = cr.d * 4.2; return cr.rd.ax === 'z' ? out.set(cr.rd.c - lane, 0, cr.s) : out.set(cr.s, 0, cr.rd.c + lane); };
+const carPos = (cr, out) => { const lane = cr.d * cr.voie; return cr.rd.ax === 'z' ? out.set(cr.rd.c - lane, 0, cr.s) : out.set(cr.s, 0, cr.rd.c + lane); };
 const cTmp = new V3();
-function honk(d, short) {
-  const vol = .13 * Math.max(.15, 1 - d / 45);
-  tn(415, short ? .22 : .38, vol, 'square'); tn(330, short ? .22 : .38, vol * .8, 'square');
-  if (!short) { tn(415, .2, vol, 'square', .46); tn(330, .2, vol * .8, 'square', .46); }
+function sonnette(d) { // sonnette de vélo : deux coups clairs
+  const vol = .07 * Math.max(.15, 1 - d / 45); for (const t of [0, .16]) { tn(2350, .5, vol, 'sine', t); tn(3520, .3, vol * .5, 'sine', t); }
+}
+function honk(d, short, cr) { // vrais klaxons (07) ; chaque véhicule garde le sien, un peu plus grave ou plus aigu que les autres
+  const vol = .5 * Math.max(.12, 1 - d / 55), n = cr ? cars.indexOf(cr) : 0, ton = .93 + n % 7 * .025, gros = cr && (cr.kind === 'truck' || cr.kind === 'bus');
+  if (gros) { play('klaxon3', vol * 1.1, ton * .86); if (!short) play('klaxon3', vol, ton * .86, .62); }
+  else if (!short && n % 2) play('klaxon2', vol, ton);
+  else play('klaxon1', vol, ton);
 }
 // --- feux tricolores à chaque carrefour : les avenues nord-sud et est-ouest passent à tour de rôle (cycle de 18 s)
 // vague verte : les carrefours sont décalés en damier d'un demi-cycle. Un véhicule qui roule à ~12 m/s
@@ -103,7 +107,7 @@ function updateLights() {
 const lanes = new Map();
 function flowTraffic(dt) {
   lanes.clear();
-  for (const cr of cars) { const key = ROADS.indexOf(cr.rd) * 2 + (cr.d > 0 ? 1 : 0); let L = lanes.get(key); if (!L) lanes.set(key, L = []); L.push(cr); }
+  for (const cr of cars) { const key = ROADS.indexOf(cr.rd) * 4 + (cr.d > 0 ? 1 : 0) + (cr.kind === 'velo' ? 2 : 0); /* les vélos ont leur propre file */ let L = lanes.get(key); if (!L) lanes.set(key, L = []); L.push(cr); }
   for (const L of lanes.values()) {
     L.sort((a, b) => b.s * b.d - a.s * a.d); // le premier de la file en tête
     for (let k = 0; k < L.length; k++) {
@@ -149,8 +153,8 @@ function updateTraffic(dt) {
     const beside = mode === 'play' && p.y < 4.6 && Math.abs(ahead) < half + 5 && side < hw + 4.4;
     cr.heroCap = (block || stopped) ? 0 : beside ? .3 : 1;
     // bouchon qui dure : un petit coup de klaxon de temps en temps
-    if (cr.waitT > 5 && !block && Math.random() < dt * .15 && T - (cr.honkT || -9) > 6) { cr.honkT = T; honk(Math.hypot(dx, dz) + 10, true); }
-    if (block && T - (cr.honkT || -9) > 3.5) { cr.honkT = T; honk(Math.hypot(dx, dz)); if (T - (cr.popT || -9) > 6) { cr.popT = T; popAtHero('TÛT TÛT!', 'pk'); } }
+    if (cr.waitT > 5 && !block && Math.random() < dt * .15 && T - (cr.honkT || -9) > 6) { cr.honkT = T; if (cr.kind !== 'velo') honk(Math.hypot(dx, dz) + 10, true, cr); }
+    if (block && T - (cr.honkT || -9) > 3.5) { cr.honkT = T; const vl = cr.kind === 'velo'; if (vl) sonnette(Math.hypot(dx, dz)); else honk(Math.hypot(dx, dz), false, cr); if (T - (cr.popT || -9) > 6) { cr.popT = T; popAtHero(vl ? 'DRING!' : 'TÛT TÛT!', 'pk'); } }
     cr.near = T; // boîte solide : la même tant que la voiture reste proche (sinon on tomberait du toit)
     let b = cr.box;
     if (!b) { b = CAR_POOL.find(o => !o.car); if (b) { b.car = cr; cr.box = b; b.on = false; } }
@@ -158,7 +162,7 @@ function updateTraffic(dt) {
     if (b) { const hh = D.capot ? D.capot / 2 : (D.y0 + D.H) / 2; placeMover(b, cTmp.x, hh, cTmp.z, dt, along ? D.W / 2 : D.L / 2, hh, along ? D.L / 2 : D.W / 2); }
     if (D.toit) { // l'habitacle a sa boîte : on se pose sur le capot, le toit ou le coffre
       let c = cr.box2; if (!c) { c = CAR_POOL.find(o => !o.car); if (c) { c.car = cr; cr.box2 = c; c.on = false; } }
-      if (c) { const [h, a, e] = D.toit, m = (a + e) / 2, l = (e - a) / 2; placeMover(c, cTmp.x + fx * m, h / 2, cTmp.z + fz * m, dt, along ? .92 : l, h / 2, along ? l : .92); }
+      if (c) { const [h, a, e] = D.toit, m = (a + e) / 2, l = (e - a) / 2; const w = D.toit[3] || .92; placeMover(c, cTmp.x + fx * m, h / 2, cTmp.z + fz * m, dt, along ? w : l, h / 2, along ? l : w); }
     }
   }
   for (const b of CAR_POOL) if (b.car && b.car.near !== T) { b.car.box = b.car.box2 = null; b.car = null; parkMover(b); }

@@ -1,4 +1,4 @@
-"""Modélise les véhicules du jeu (citadine, berline, taxi, bus, roue) et écrit directement leurs données.
+"""Modélise les véhicules du jeu (citadine, berline, taxi, bus, camion, camionnette, vélo, voitures du métro, roues) et écrit directement leurs données.
 
 blender -b --factory-startup -P outils/blender/vehicules.py -- src/js/04u-vehicules-donnees.js
 Repère du jeu : x côté, y haut, z avant ; unités du jeu. Pas de texture : chaque sommet porte une couleur de PAL.
@@ -10,7 +10,7 @@ from mathutils.bvhtree import BVHTree
 sortie = sys.argv[sys.argv.index('--') + 1]
 # couleur, part de peinture (couleur du véhicule), lumière (1 phare, 2 feu arrière, 3 enseigne)
 PAL = {'peinture': ('#ffffff', 1, 0), 'sombre': ('#1c1730', 0, 0), 'vitre': ('#2b2f6b', 0, 0), 'reflet': ('#7f9be8', 0, 0), 'gris': ('#6d6a86', 0, 0), 'chrome': ('#c9c6dc', 0, 0), 'creme': ('#efe6d2', 0, 0),
-       'phare': ('#fff2b8', 0, 1), 'feu': ('#e8233c', 0, 2), 'orange': ('#ff9a2e', 0, 0), 'plaque': ('#f1efe6', 0, 0), 'enseigne': ('#ffe9a0', 0, 3), 'noir': ('#120e1e', 0, 0), 'jaune': ('#ffc93a', 0, 0), 'pneu': ('#1d1a26', 0, 0), 'rose': ('#ff4f8b', 0, 0), 'ambre': ('#ffb23a', 0, 3)}
+       'phare': ('#fff2b8', 0, 1), 'feu': ('#e8233c', 0, 2), 'orange': ('#ff9a2e', 0, 0), 'plaque': ('#f1efe6', 0, 0), 'enseigne': ('#ffe9a0', 0, 3), 'noir': ('#120e1e', 0, 0), 'jaune': ('#ffc93a', 0, 0), 'pneu': ('#1d1a26', 0, 0), 'rose': ('#ff4f8b', 0, 0), 'ambre': ('#ffb23a', 0, 3), 'baie': ('#4c82c4', 0, 3), 'lampe': ('#ffffff', 1, 1), 'acier': ('#a29ec2', 0, 0), 'framboise': ('#d61f62', 0, 0)}
 NOMS = list(PAL); DET = True # DET : version détaillée
 class Modele:
     def __init__(s): s.v, s.f, s.fi, s.vus = [], [], [], {}
@@ -114,7 +114,7 @@ def vitrage(M, A, B, C, D, u0, u1, v0, v1, r=.05, reflets=1, pente=0, coul='vitr
         for i in range(reflets):
             for a, w in ((.18 + i * .42, .1), (.34 + i * .42, .04)): x = u0 + du * a; b, t = v0 + (v1 - v0) * .1, v0 + (v1 - v0) * .9; panneau(M, A, B, C, D, [(x, b), (x + du * w, b), (x + du * w + h * .5, t), (x + h * .5, t)] if x + du * w + h * .5 < u1 - .01 else [(x, b), (x + du * w, b), (x + du * w + h * .2, t), (x + h * .2, t)], 'reflet', .026)
 def texte(M, mot, h, fn, coul): # mot en relief plat ; fn : (x, y) → point, et sa normale
-    c = bpy.data.curves.new('t', 'FONT'); c.body = mot; c.size = 1; c.resolution_u = 1; c.align_x = 'CENTER'; c.offset = .02; o = bpy.data.objects.new('t', c); bpy.context.scene.collection.objects.link(o); bpy.context.view_layer.update()
+    c = bpy.data.curves.new('t', 'FONT'); c.body = mot; c.size = 1; c.resolution_u = 3 if h > .22 else 1; c.align_x = 'CENTER'; c.offset = .02; o = bpy.data.objects.new('t', c); bpy.context.scene.collection.objects.link(o); bpy.context.view_layer.update()
     me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); ys = [v.co.y for v in me.vertices]; y0, k = min(ys), h / (max(ys) - min(ys)); me.calc_loop_triangles()
     for t in me.loop_triangles: q = [fn((me.vertices[i].co.x) * k, (me.vertices[i].co.y - y0) * k - h / 2) for i in t.vertices]; M.plaque([p for p, _ in q], coul, q[0][1])
 def berline(nom):
@@ -252,6 +252,206 @@ def roue(): # rayon 1, axe x, face extérieure du côté +x ; largeur .7
         M.plaque([(x + .03, .16 * math.sin(t), .16 * math.cos(t)) for t in T[::2]], 'gris', X, (x + .06, 0, 0))
     else: M.plaque([(x, .6 * math.sin(t), .6 * math.cos(t)) for t in T], 'chrome', X)
     return M
+def quai(P, X, a0, a1, b0, b1, r=.12, reflets=1, joint=.045, coul='vitre', e=0): # vitre rectangulaire posée sur une paroi, avec joint et reflets
+    if DET and joint: P.forme(X, arrondi([(a0 - joint, b0 - joint), (a1 + joint, b0 - joint), (a1 + joint, b1 + joint), (a0 - joint, b1 + joint)], r + joint), 'noir', .012)
+    P.forme(X, arrondi([(a0, b0), (a1, b0), (a1, b1), (a0, b1)], r), coul, .024 + e if DET else .05 + e)
+    if DET:
+        for i in range(reflets):
+            for k, w in ((.16, .16), (.42, .06)): d = (a1 - a0) / reflets; x = a0 + d * (i + k); q = min(.3, d * .3); P.forme(X, [(x, b0 + .1), (x + w * min(1, d), b0 + .1), (x + w * min(1, d) + q, b1 - .1), (x + q, b1 - .1)], 'reflet', .032 + e * 1.4, False)
+def patte(P, X, a, b, k, coul, e=.03): # empreinte de chat
+    for x, y, ra, rb in ((0, -.1, .2, .16), (-.27, .1, .07, .09), (-.11, .2, .07, .09), (.09, .2, .07, .09), (.26, .1, .07, .09)): P.ellipse(X, a + x * k, b + y * k, ra * k, rb * k, coul, e, 10)
+def pare_chocs(M, y, z, l, h, p, courbe, coul='gris'):
+    c = boite(0, y, z, l, h, p, .08)
+    if DET: coupe(c, 0, [-l * .36, -l * .18, 0, l * .18, l * .36])
+    for v in c.verts: v.co.z -= math.copysign(courbe * (2 * v.co.x / l) ** 2, z)
+    M.volume(c, coul)
+def ecrit(M, P, X, mot, h, a, b, coul, e=.03): # texte à plat sur un flanc (se lit de l'extérieur) ou sur une face avant/arrière
+    s = 1 if X[0] < 0 or X[2] > 0 else -1; texte(M, mot, h, lambda x, y: (P.pt(X, a + s * x, b + y, e), X), coul)
+def camion():
+    M = Modele(); W = 2.7; yr, R = .55, .7; zr = [-3.6, -2.3, 3.25]; F, G = (0, 0, 1), (0, 0, -1)
+    # châssis, jupes, garde-boue
+    M.volume(boite(0, .82, -1.2, 1.5, .34, 6.9, .04), 'sombre')
+    for s in (-1, 1): M.volume(boite(s * 1.2, .72, .25, .12, .5, 3.3, .04), 'gris'); M.volume(boite(s * 1.05, .62, -4.45, .5, .6, .06, .02), 'noir')
+    if DET: M.volume(boite(.85, .72, 1.45, .55, .5, .95, .12), 'chrome')
+    # caisse de livraison : parois claires, bandeau de peinture
+    b = boite(0, 2.45, -1.42, W, 2.6, 6.55, .09); coupe(b, 1, [1.5, 1.85]); P = Pose(M, b)
+    M.volume(b, lambda c, n: 'sombre' if n.y < -.8 else 'peinture' if 1.5 < c.y < 1.85 or c.y < 1.24 and abs(n.y) < .8 else 'creme')
+    for s in (-1, 1):
+        X = (s, 0, 0)
+        if DET:
+            ecrit(M, P, X, 'MIAOU EXPRESS', .46, -1.95 if s > 0 else -.9, 2.7, 'noir'); patte(P, X, -3.95 if s < 0 else 1.1, 2.7, 1.5, 'rose')
+            for z in (-4.62, 1.78): P.trait(X, [(z, 1.3), (z, 3.6)], .05, 'gris', .015, .6)
+        else: P.trait(X, [(-3.2, 2.75), (.9, 2.75)], .4, 'sombre', .05, 9)
+        P.forme(G, arrondi([(s * .8, .72 + .55), (s * 1.24, .72 + .55), (s * 1.24, 1.42), (s * .8, 1.42)], .05), 'feu', .025 if DET else .05)
+    if DET: # portes arrière
+        P.trait(G, [(0, 1.5), (0, 3.62)], .035, 'sombre')
+        for s in (-1, 1): P.trait(G, [(s * .16, 1.55), (s * .16, 3.55)], .05, 'chrome', .03); P.trait(G, [(s * 1.2, 1.5), (s * 1.2, 3.62)], .03, 'sombre')
+        P.forme(G, arrondi([(-.28, 1.2), (.28, 1.2), (.28, 1.36), (-.28, 1.36)], .03), 'plaque', .025)
+    M.volume(boite(0, .62, -4.62, 2.5, .18, .2, .05), 'gris')
+    # cabine
+    c = caisse([(1.98, .5), (1.98, 2.9), (3.95, 2.9), (4.45, 2.72), (4.7, 1.6), (4.75, 1.4), (4.75, .5)], 2.6, [(3.25, yr)], R, .13); coupe(c, 1, [1.5]); coupe(c, 0, [-1, -.5, 0, .5, 1])
+    for v in c.verts: b = sm(3.6, 4.75, v.co.z); v.co.z -= .26 * (v.co.x / 1.3) ** 2 * b
+    Q = Pose(M, c); M.volume(c, lambda c, n: 'sombre' if n.y < -.5 and c.y < .8 or math.hypot(c.z - 3.25, c.y - yr) < R + .03 and abs(n.x) < .6 else 'peinture')
+    quai(Q, F, -1.1, 1.1, 1.68, 2.62, .14, 2)
+    if DET:
+        for s in (-1, 1): Q.trait(F, [(s * .15, 1.72), (s * .75, 2.05)], .035, 'noir', .04)
+    Q.forme(F, arrondi([(-.78, .82), (.78, .82), (.78, 1.38), (-.78, 1.38)], .1), 'noir', .016 if DET else .045)
+    if DET:
+        for y in (.93, 1.05, 1.17, 1.29): Q.trait(F, [(-.7, y), (.7, y)], .035, 'chrome', .026)
+        patte(Q, F, 0, 1.12, .62, 'jaune', .04)
+    for s in (-1, 1):
+        X = (s, 0, 0); q = [(2.75, 1.72), (4.22, 1.72), (4.08, 2.6), (2.75, 2.6)]
+        if DET: Q.forme(X, arrondi([(2.7, 1.67), (4.28, 1.67), (4.13, 2.65), (2.7, 2.65)], .13), 'noir', .012)
+        Q.forme(X, arrondi(q, .1), 'vitre', .024 if DET else .05)
+        if DET:
+            for a, w in ((3.0, .22), (3.4, .08)): Q.forme(X, [(a, 1.8), (a + w, 1.8), (a + w + .3, 2.52), (a + .3, 2.52)], 'reflet', .032, False)
+            Q.trait(X, [(2.6, 2.72), (2.6, 1.05)], .025, 'sombre'); Q.trait(X, [(2.6, 1.5), (4.45, 1.5)], .05, 'creme', .02); Q.forme(X, arrondi([(2.7, 1.32), (3.0, 1.32), (3.0, 1.39), (2.7, 1.39)], .03), 'chrome')
+            M.volume(boite(s * 1.46, 2.62, 4.2, .34, .06, .06, .02), 'noir'); M.volume(boite(s * 1.6, 2.25, 4.2, .16, .66, .14, .05), 'noir')
+            Q.forme(F, arrondi([(s * .5, 2.76), (s * .66, 2.76), (s * .66, 2.83), (s * .5, 2.83)], .02), 'ambre', .02)
+        Q.forme(F, arrondi([(s * .84, .9), (s * 1.18, .9), (s * 1.18, 1.22), (s * .84, 1.22)], .09), 'noir', .016 if DET else .045); Q.forme(F, arrondi([(s * .88, .94), (s * 1.14, .94), (s * 1.14, 1.18), (s * .88, 1.18)], .07), 'phare', .03 if DET else .06)
+        if DET: Q.forme(F, arrondi([(s * .88, 1.28), (s * 1.14, 1.28), (s * 1.14, 1.36), (s * .88, 1.36)], .03), 'orange', .022)
+    pare_chocs(M, .6, 4.68, 2.62, .32, .34, .24)
+    # déflecteur sur le toit de la cabine
+    d = boite(0, 3.2, 2.55, 2.1, .66, 1.0, 0)
+    for v in d.verts:
+        if v.co.y > 3.2 and v.co.z > 2.5: v.co.z -= .72; v.co.x *= .9
+    if DET: bmesh.ops.bevel(d, geom=d.edges[:], offset=.07, segments=2, profile=.5, affect='EDGES', clamp_overlap=True)
+    M.volume(d, 'peinture')
+    return M
+def camionnette():
+    M = Modele(); W, h = 2.36, 2.75; yr, R = .42, .54; zr = [-1.75, 1.8]; F, G = (0, 0, 1), (0, 0, -1)
+    bm = caisse([(-h + .06, .34), (-h, .6), (-h + .02, 2.45), (-h + .2, 2.7), (.85, 2.7), (1.1, 2.6), (1.95, 1.5), (2.5, 1.27), (h - .08, 1.05), (h, .75), (h - .04, .36)], W, [(z, yr) for z in zr], R, .05)
+    coupe(bm, 1, [.7, 1.12, 1.45, 2.0, 2.4]); coupe(bm, 0, [-.8, -.4, 0, .4, .8]); coupe(bm, 2, [2.42, -2.42])
+    for v in bm.verts:
+        x, y, z = v.co; v.co.x = x * (1 - .11 * sm(1.3, 2.7, y) ** 1.5) * (1 - .1 * sm(2.34, h, z)); b = sm(.6, h, z); v.co.z = z - (.2 * b + .05 * (z < -2.6) * -1) * (2 * x / W) ** 2
+    P = Pose(M, bm); M.volume(bm, lambda c, n: 'sombre' if n.y < -.5 and c.y < .6 or any(math.hypot(c.z - z, c.y - yr) < R + .02 for z in zr) and abs(n.x) < .6 else 'peinture', angle=40)
+    quai(P, F, -.9, .9, 1.62, 2.5, .14, 2)
+    if DET:
+        for s in (0, 1): P.trait(F, [(-.62 + s * .75, 1.66), (-.1 + s * .75, 1.86)], .03, 'noir', .04)
+    P.forme(F, arrondi([(-.5, .74), (.5, .74), (.5, .98), (-.5, .98)], .08), 'noir', .016 if DET else .045)
+    if DET:
+        for y in (.81, .9): P.trait(F, [(-.43, y), (.43, y)], .022, 'chrome', .026)
+    for s in (-1, 1):
+        X = (s, 0, 0)
+        if DET: P.forme(X, arrondi([(.3, 1.5), (1.78, 1.5), (1.02, 2.47), (.3, 2.47)], .1), 'noir', .012)
+        P.forme(X, arrondi([(.35, 1.55), (1.66, 1.55), (1.0, 2.42), (.35, 2.42)], .08), 'vitre', .024 if DET else .05)
+        P.trait(X, [(zr[0] + R + .16, .47), (zr[1] - R - .16, .47)], .12, 'sombre')
+        P.trait(X, [(-2.6, 1.1), (1.95, 1.1)], .07, 'sombre', .016 if DET else .045, .5)
+        # enseigne ronde sur le flanc
+        P.forme(X, arrondi([(-2.35, 1.2), (-.35, 1.2), (-.35, 2.3), (-2.35, 2.3)], .22), 'jaune', .02 if DET else .05)
+        if DET:
+            P.trait(X, [(.62, 1.65), (.86, 2.32)], .15, 'reflet', .036, .1); P.trait(X, [(.86, 1.65), (1.0, 2.05)], .05, 'reflet', .036, .1)
+            patte(P, X, -1.35, 1.93, 1.05, 'noir', .034); ecrit(M, P, X, "CROQ'MINOU", .24, -1.35, 1.45, 'noir', .034)
+            P.trait(X, [(.18, 2.5), (.18, .5)], .025, 'sombre'); P.trait(X, [(1.72, 1.45), (1.6, .98)], .022, 'sombre'); P.trait(X, [(-.22, 2.5), (-.22, .5)], .02, 'sombre')
+            for a in (.28, -.12): P.forme(X, arrondi([(a, 1.24), (a + .26, 1.24), (a + .26, 1.31), (a, 1.31)], .03), 'chrome')
+            M.volume(boite(s * 1.27, 1.66, 1.6, .24, .3, .14, .06), 'noir')
+        P.ellipse(F, s * .8, .88, .22, .19, 'noir', .02 if DET else .04); P.ellipse(F, s * .8, .88, .175, .15, 'phare', .034 if DET else .06)
+        P.forme(G, arrondi([(s * .84, .95), (s * 1.0, .95), (s * 1.0, 1.6), (s * .84, 1.6)], .06), 'feu', .02 if DET else .05)
+        if DET: P.forme(G, arrondi([(s * .86, 1.44), (s * .98, 1.44), (s * .98, 1.57), (s * .86, 1.57)], .03), 'orange', .03)
+        quai(P, G, min(s * .08, s * .74), max(s * .08, s * .74), 1.72, 2.4, .08, 1)
+    if DET: P.trait(G, [(0, .6), (0, 2.6)], .03, 'sombre'); P.forme(G, arrondi([(.06, 1.35), (.12, 1.35), (.12, 1.6), (.06, 1.6)], .02), 'chrome', .03); P.forme(G, arrondi([(-.27, .8), (.27, .8), (.27, .95), (-.27, .95)], .03), 'plaque', .022); P.forme(F, arrondi([(-.27, .56), (.27, .56), (.27, .69), (-.27, .69)], .03), 'plaque', .03)
+    for z in (1, -1): pare_chocs(M, .47, z * (h - .02), 2.2, .2, .3, .2 if z > 0 else .06)
+    return M
+def tube(M, L, r, coul, n=8, plat=1): # tuyau le long des points L ; plat : écrase la largeur
+    n = n if DET else 4
+    for a, b in zip(L, L[1:]):
+        a, b = V(a), V(b); d = b - a; bm = bmesh.new(); bmesh.ops.create_cone(bm, cap_ends=True, segments=n, radius1=r, radius2=r, depth=d.length); q = V((0, 0, 1)).rotation_difference(d)
+        for v in bm.verts: v.co = q @ v.co; v.co.x *= plat; v.co += (a + b) / 2
+        M.volume(bm, coul)
+VELO = dict(ped=(.40, -.06), roues=(-.72, .74), r=.46, selle=(1.02, -.36), guidon=(1.2, .38)) # (y, z)
+def velo():
+    M = Modele(); y0, z0 = VELO['ped']; za, zv = VELO['roues']; r = VELO['r']; ys, zs = VELO['selle']; yg, zg = VELO['guidon']; e = .035 if DET else .05
+    S_, T = (0, ys - .14, zs + .02), (0, yg - .24, zg + .06) # haut du tube de selle, tube de direction
+    tube(M, [(0, y0, z0), S_], e, 'peinture'); tube(M, [(0, y0, z0), (0, T[1] - .12, T[2] + .04)], e * 1.15, 'peinture'); tube(M, [S_, (0, T[1] + .02, T[2])], e, 'peinture')
+    for s in ((-1, 1) if DET else (0,)):
+        tube(M, [(s * .03, y0, z0), (s * .075, r, za)], .022, 'peinture', 6); tube(M, [(s * .03, S_[1] - .03, S_[2]), (s * .075, r, za)], .02, 'peinture', 6); tube(M, [(s * .07, T[1] - .12, T[2] + .05), (s * .075, r, zv)], .025, 'chrome', 6)
+    tube(M, [S_, (0, ys - .02, zs)], .025, 'chrome', 6); tube(M, [(0, T[1] - .16, T[2] + .05), (0, yg, zg + .02)], .035, 'noir')
+    tube(M, [(-.3, yg, zg - .04), (-.12, yg + .01, zg + .02), (.12, yg + .01, zg + .02), (.3, yg, zg - .04)] if DET else [(-.3, yg, zg), (.3, yg, zg)], .024, 'noir', 6)
+    if DET:
+        for s in (-1, 1): tube(M, [(s * .2, yg + .003, zg - .01), (s * .33, yg - .003, zg - .05)], .036, 'sombre')
+    b = boite(0, ys + .02, zs - .02, .22, .09, .42, .04)
+    for v in b.verts: v.co.x *= .45 if v.co.z > zs + .08 else 1
+    M.volume(b, 'noir')
+    # garde-boue, porte-bagages, sac de livraison
+    if DET:
+        for zc, a0, a1 in ((za, .5, 2.9), (zv, .9, 2.6)):
+            A = np.linspace(a0, a1, 9); bm = bmesh.new(); q = [[bm.verts.new((s * .06, r + k * math.sin(a), zc + k * math.cos(a))) for s, k in ((-1, .5), (1, .5), (1, .52), (-1, .52))] for a in A]
+            for u, w in zip(q, q[1:]):
+                for i in range(4): bm.faces.new((u[i], u[(i + 1) % 4], w[(i + 1) % 4], w[i]))
+            bm.faces.new(q[0]); bm.faces.new(q[-1]); M.volume(bm, 'sombre')
+        for s in (-1, 1): tube(M, [(s * .16, 1.0, za - .12), (s * .08, r, za)], .015, 'noir', 5)
+    M.volume(boite(0, 1.01, za - .1, .42, .04, .62, .015), 'noir')
+    s_ = boite(0, 1.34, za - .12, .66, .62, .6, .06); P = Pose(M, s_); M.volume(s_, 'peinture'); M.volume(boite(0, 1.655, za - .12, .69, .06, .63, .025), 'sombre')
+    for X in ((1, 0, 0), (-1, 0, 0), (0, 0, -1)):
+        a = za - .12 if X[0] else 0
+        if DET: patte(P, X, a, 1.38, .6, 'creme', .015)
+        P.trait(X, [(a - .22, 1.11), (a + .22, 1.11)], .05, 'creme', .013 if DET else .04, .7)
+    if DET: M.volume(boite(0, .98, zv - .2, .13, .13, .1, .04), 'noir'); M.plaque([(.055 * math.cos(t), .98 + .055 * math.sin(t), zv - .148) for t in np.linspace(0, 2 * math.pi, 10, endpoint=False)], 'phare', (0, 0, 1), (0, .98, zv - .13))
+    M.volume(boite(0, .9, za - .44, .12, .08, .05, .02), 'feu')
+    return M
+def roue_velo(): # rayon 1, axe x, jante à rayons : on voit à travers
+    M = Modele(); n = 26 if DET else 12; m = 6 if DET else 4; bm = bmesh.new(); T = np.linspace(0, 2 * math.pi, n, endpoint=False); e = .055 if DET else .07
+    A = [[bm.verts.new((e * math.cos(b), (1 - e + e * math.sin(b)) * math.sin(t), (1 - e + e * math.sin(b)) * math.cos(t))) for b in np.linspace(0, 2 * math.pi, m, endpoint=False)] for t in T]
+    for i in range(n):
+        for j in range(m): bm.faces.new((A[i][j], A[(i + 1) % n][j], A[(i + 1) % n][(j + 1) % m], A[i][(j + 1) % m]))
+    M.volume(bm, 'pneu')
+    R0, R1 = .84, .9
+    for s in (1, -1):
+        for i in range(n): a, b = T[i], T[(i + 1) % n]; M.plaque([(s * .04, R0 * math.sin(a), R0 * math.cos(a)), (s * .04, R0 * math.sin(b), R0 * math.cos(b)), (s * .04, R1 * math.sin(b), R1 * math.cos(b)), (s * .04, R1 * math.sin(a), R1 * math.cos(a))], 'chrome', (s, 0, 0))
+    k = 10 if DET else 5
+    for i in range(k):
+        a = i * 2 * math.pi / k; d = V((0, math.sin(a), math.cos(a))); w = V((0, math.cos(a), -math.sin(a))) * (.013 if DET else .022)
+        for s in (1, -1): M.plaque([d * .08 - w, d * .08 + w, d * .87 + w, d * .87 - w], 'chrome', (s, 0, 0))
+    tube(M, [(-.12, 0, 0), (.12, 0, 0)], .08, 'gris'); return M
+def pedalier(): # axe x, au milieu ; la manivelle droite (x négatif) vers le haut
+    M = Modele(); L = .17
+    n = 14 if DET else 8
+    for s in (1, -1): M.plaque([(-.07, .1 * math.sin(t), .1 * math.cos(t)) for t in np.linspace(0, 2 * math.pi, n, endpoint=False)], 'gris', (s, 0, 0), (-.07, 0, 0))
+    for s in (-1, 1): y = L * -s; tube(M, [(s * .08, 0, 0), (s * .1, y, 0)], .022, 'chrome', 6); tube(M, [(s * .1, y, 0), (s * .24, y, 0)], .035, 'noir', 6)
+    return M
+def voiture_metro(tete):
+    """Une voiture du métro, 13 de long, posée sur le rail (y = 0). tete : cabine à l'avant (z positif)."""
+    M = Modele(); h = 6.5; F, G = (0, 0, 1), (0, 0, -1)
+    sec = arrondi([(-1.7, .62), (-1.7, 3.5), (-1.3, 4.3), (1.3, 4.3), (1.7, 3.5), (1.7, .62)], .3, 4); bm = bmesh.new()
+    f = bm.faces.new([bm.verts.new((x, y, -h)) for x, y in sec]); g = bmesh.ops.extrude_face_region(bm, geom=[f])['geom']
+    for v in g:
+        if isinstance(v, bmesh.types.BMVert): v.co.z = h
+    coupe(bm, 1, [.9, 1.3, 1.72, 3.75])
+    if tete:
+        coupe(bm, 1, [2.2, 2.7, 3.2]); coupe(bm, 2, [5.4, 6]); coupe(bm, 0, [-1.2, -.6, 0, .6, 1.2])
+        for v in bm.verts: x, y, z = v.co; b = sm(4.8, h, z); v.co.z = z - b * (.85 * sm(1.5, 4.3, y) ** 1.3 + .4 * (x / 1.7) ** 2 + .12 * sm(1.5, .6, y)); v.co.x = x * (1 - .08 * b)
+    P = Pose(M, bm); M.volume(bm, lambda c, n: 'sombre' if n.y < -.6 or c.y < .9 else 'framboise' if 1.3 < c.y < 1.72 else 'gris' if c.y > 3.75 else 'acier', angle=40)
+    for s in (-1, 1): # flancs : portes à deux battants, baies lumineuses entre elles
+        X = (s, 0, 0)
+        for c in (-3.2, 3.2):
+            P.forme(X, arrondi([(c - .92, .95), (c + .92, .95), (c + .92, 3.45), (c - .92, 3.45)], .12), 'noir', .012 if DET else .04)
+            for k in (-1, 1):
+                a, b = sorted((c + k * .03, c + k * .84))
+                if DET: P.forme(X, arrondi([(a, 1.0), (b, 1.0), (b, 3.38), (a, 3.38)], .06), 'jaune', .02)
+                quai(P, X, a + .12, b - .12, 1.95, 3.15, .1, 1, .03, 'baie') if DET else P.forme(X, [(a, 1.95), (b, 1.95), (b, 3.15), (a, 3.15)], 'baie', .06)
+        for a, b in ((-6.1, -4.5), (-1.95, -.1), (.1, 1.95), (4.5, 5.2 if tete else 6.1)): quai(P, X, a, b, 2.1, 3.25, .14, 1, .05, 'baie')
+        if DET:
+            ecrit(M, P, X, 'NINE LINES', .26, 0, 1.51, 'creme', .02)
+            for a in (-5.3, 0): P.trait(X, [(a - .5, .76), (a + .5, .76)], .07, 'gris', .02)
+    for z in (-4.5, 4.5): # bogies et roues
+        M.volume(boite(0, .4, z, 2.5, .36, 2.7, .08), 'sombre')
+        for s in (-1, 1):
+            for d in (-.8, .8): M.plaque([(s * 1.3, .36 + .36 * math.sin(t), z + d + .36 * math.cos(t)) for t in np.linspace(0, 2 * math.pi, 14 if DET else 7, endpoint=False)], 'noir', (s, 0, 0), (s * 1.34, .36, z + d))
+    M.volume(boite(0, .55, 0, 2.6, .5, 4.2, .1), 'sombre')
+    for z in ((-3.4, 0, 3.4) if DET else (0,)): M.volume(boite(0, 4.3, z, 1.5, .1, 1.9, .04), 'gris')
+    for z in ((-1,) if tete else (-1, 1)): # soufflet entre deux voitures
+        X = (0, 0, z); M.volume(boite(0, 2.3, z * (h + .3), 1.7, 2.7, .62, .1), 'noir')
+        if DET: M.volume(boite(0, 2.3, z * (h + .3), 1.78, 2.78, .1, .04), 'sombre'); M.volume(boite(0, 2.3, z * (h + .12), 1.78, 2.78, .1, .04), 'sombre')
+    if tete:
+        P.forme(F, arrondi([(-1.42, 1.82), (1.42, 1.82), (1.26, 3.72), (-1.26, 3.72)], .22), 'noir', .045 if DET else .05)
+        quai(P, F, -1.22, 1.22, 2.0, 3.2, .18, 2, 0, 'vitre', .05)
+        if DET:
+            ecrit(M, P, F, 'LIGNE 9', .3, 0, 3.47, 'ambre', .075)
+            for s in (-1, 1): P.trait(F, [(s * .2, 2.04), (s * .8, 2.45)], .035, 'noir', .11)
+            patte(P, F, 0, 1.12, .8, 'jaune', .02)
+        for s in (-1, 1): P.forme(F, arrondi([(s * .78, .98), (s * 1.36, .98), (s * 1.36, 1.24), (s * .78, 1.24)], .1), 'noir', .014 if DET else .05); P.forme(F, arrondi([(s * .83, 1.02), (s * 1.31, 1.02), (s * 1.31, 1.2), (s * .83, 1.2)], .07), 'lampe', .03 if DET else .07)
+        pare_chocs(M, .62, h - .1, 2.9, .34, .4, .4, 'sombre')
+    return M
 def ranger(M):
     flux = bytearray()
     def col(v):
@@ -259,7 +459,7 @@ def ranger(M):
     S = np.array(M.v); col(S); col(np.array(M.f).reshape(-1, 1)); col(np.array(M.fi).reshape(-1, 1)); c = zlib.compressobj(9, zlib.DEFLATED, -15)
     return {'n': len(S), 'f': len(M.f), 'fi': len(M.fi), 'brut': len(flux), 'z': base64.b64encode(c.compress(bytes(flux)) + c.flush()).decode()}
 res = {}
-for nom, fn in (('citadine', lambda: berline('citadine')), ('berline', lambda: berline('berline')), ('taxi', lambda: berline('taxi')), ('bus', bus), ('roue', roue)):
+for nom, fn in (('citadine', lambda: berline('citadine')), ('berline', lambda: berline('berline')), ('taxi', lambda: berline('taxi')), ('bus', bus), ('camion', camion), ('camionnette', camionnette), ('velo', velo), ('roue', roue), ('roueVelo', roue_velo), ('pedalier', pedalier), ('metroTete', lambda: voiture_metro(True)), ('metro', lambda: voiture_metro(False))):
     res[nom] = {}
     for cle in ('pres', 'loin'):
         DET = cle == 'pres'; M = fn(); res[nom][cle] = ranger(M); q = np.array(M.v)[:, :3] / 2000; print('FINI', nom, cle, len(M.v), 'points', len(M.f) // 3, 'triangles', len(M.fi) // 3, 'encre', q.min(0).round(2), q.max(0).round(2))
