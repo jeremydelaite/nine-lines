@@ -22,15 +22,17 @@ canvas{display:block;width:100vw;height:100vh;touch-action:none}
 #menu[hidden]{display:none}
 .panel{width:min(560px,100%);text-align:center}
 #menu.chat{place-items:start center;padding-top:5vh;background:radial-gradient(circle at 50% 30%,rgba(29,20,80,.05),rgba(20,10,38,.45))}
-#menu.chat h1{position:relative;color:transparent;background:repeating-linear-gradient(100deg,#f4d9a3 0 .34em,#c98a4c .34em .46em);-webkit-background-clip:text;background-clip:text;text-shadow:none;filter:drop-shadow(5px 5px 0 #ff4f8b) drop-shadow(5px 5px 0 #140a26)}
-#menu.chat h1::before,#menu.chat h1::after{content:'';position:absolute;top:-.3em;width:.34em;height:.38em;background:#f4d9a3;clip-path:polygon(50% 0,100% 100%,0 100%);-webkit-text-stroke:0}
-#menu.chat h1::before{left:.1em;transform:rotate(-14deg)}#menu.chat h1::after{left:.5em;transform:rotate(12deg)}
 h1{font:clamp(60px,12vw,124px)/.9 Bangers,Impact,sans-serif;letter-spacing:.02em;color:var(--sun);-webkit-text-stroke:3px var(--ink);text-shadow:6px 6px 0 var(--pink),12px 12px 0 var(--ink);margin:0 0 18px;transform:rotate(-3deg)}
+/* logo dessiné (src/logo.svg) */
+h1.hl{width:min(640px,90vw);max-width:100%;margin:0 auto 10px;transform:none;-webkit-text-stroke:0;text-shadow:none;line-height:0}
+.logo{display:block;width:100%;height:auto}
+#gate h1.hl,#loading h1.hl{width:min(760px,90vw);max-width:none;margin-bottom:26px}
 .box{background:#fff;color:var(--ink);border:4px solid var(--ink);box-shadow:8px 8px 0 var(--ink);padding:18px 20px;text-align:left}
 .box p{margin:0 0 12px;font-size:17px}
 /* commandes : une fiche par situation, touche à gauche, effet à droite */
 .panel:has(#pKeys:not([hidden])){width:min(900px,100%)}
 .panel:has(#pKeys:not([hidden])) h1{font-size:52px;-webkit-text-stroke-width:2px;width:fit-content;margin-inline:auto}
+.panel:has(#pKeys:not([hidden])) h1.hl{width:300px}
 .panel:has(#pKeys:not([hidden])) .box{padding-bottom:4px}
 .keys{columns:2 340px;column-gap:32px;font-size:15px;line-height:1.3}
 .keys section{break-inside:avoid;padding-bottom:12px}
@@ -143,5 +145,6 @@ button.mb.first{font-size:40px}
 #menu.skin{background:none}
 #menu.skin .panel{width:min(560px,46vw);transform:translateX(calc(-1*min(24vw,380px)))}
 #menu.skin h1{font-size:clamp(44px,6vw,84px);width:fit-content;margin-inline:auto}
+#menu.skin h1.hl{width:min(400px,100%)}
 #menu.skin #pSkins{max-height:min(58vh,640px)}
 @media(max-aspect-ratio:115/100){#menu.skin{place-items:end center}#menu.skin .panel{width:100%;transform:none;margin-bottom:0}#menu.skin h1{display:none}#menu.skin #pSkins{max-height:44vh}}

@@ -1,6 +1,7 @@
 // ---------- skins : les robes du chat, débloquées par des succès (15d) ----------
 // Le pelage est recoloré dans le rendu (ROBE et ROBE_F, dans 04b) : a = rayures, b = fond, c = parties claires, œil.
-// motif : 0 rayé, 1 siamois (masque, oreilles, pattes et queue sombres), 2 calico (taches). Sans « s », la robe est offerte.
+// motif : 0 rayé, 1 siamois (masque, oreilles, pattes et queue sombres), 2 calico (taches). Sans « s », la robe est offerte ;
+// « tout » : il faut tous les succès, et la robe reste secrète (silhouette, sans nom) jusque-là.
 const SKINS = [
   { id: 'tigre', a: '#2a1d14', b: '#857362', c: '#fff0dc', oeil: '#5fae4e' },
   { id: 'roux', s: 'pigeons', a: '#a8420f', b: '#e8893a', c: '#fff0d8', oeil: '#7ec04a' },
@@ -11,14 +12,14 @@ const SKINS = [
   { id: 'siamois', s: 'metro', motif: 1, a: '#4a3026', b: '#cdb795', c: '#e2d0b2', oeil: '#3f9cf5' },
   { id: 'calico', s: 'bus', motif: 2, a: '#2b2430', b: '#e8893a', c: '#fff6ea', oeil: '#7ec04a' },
   { id: 'rose', s: 'roue', a: '#e0488c', b: '#ff9cc6', c: '#d8f4ff', oeil: '#4fc8ff' },
-  { id: 'or', s: 'anneauOr', a: '#a86a08', b: '#f5bd2c', c: '#fff0a8', oeil: '#5ff6ff' },
+  { id: 'or', tout: true, a: '#a86a08', b: '#f5bd2c', c: '#fff0a8', oeil: '#5ff6ff' },
 ];
 const SKIN_TXT = {
-  fr: { title: 'Skins', neuf: 'Nouveau skin', mis: 'Porté', it: { tigre: 'Tigré', roux: 'Roux', blanc: 'Flocon', gris: 'Chartreux', noir: 'Minuit', smoking: 'Smoking', siamois: 'Siamois', calico: 'Calico', rose: 'Barbe à papa', or: 'Chat d\'or' } },
-  en: { title: 'Skins', neuf: 'New skin', mis: 'Equipped', it: { tigre: 'Tabby', roux: 'Ginger', blanc: 'Snowflake', gris: 'Blue', noir: 'Midnight', smoking: 'Tuxedo', siamois: 'Siamese', calico: 'Calico', rose: 'Cotton candy', or: 'Golden cat' } },
+  fr: { title: 'Skins', neuf: 'Nouveau skin', mis: 'Porté', secret: 'Skin secret', tout: 'Débloquer tous les succès', it: { tigre: 'Tigré', roux: 'Roux', blanc: 'Flocon', gris: 'Chartreux', noir: 'Minuit', smoking: 'Smoking', siamois: 'Siamois', calico: 'Calico', rose: 'Barbe à papa', or: 'Chat d\'or' } },
+  en: { title: 'Skins', neuf: 'New skin', mis: 'Equipped', secret: 'Secret skin', tout: 'Unlock every achievement', it: { tigre: 'Tabby', roux: 'Ginger', blanc: 'Snowflake', gris: 'Blue', noir: 'Midnight', smoking: 'Tuxedo', siamois: 'Siamese', calico: 'Calico', rose: 'Cotton candy', or: 'Golden cat' } },
 };
 const skinTxt = () => SKIN_TXT[settings.lang] || SKIN_TXT.fr;
-const skinOuvert = k => !k.s || succ.ok.has(k.s);
+const skinOuvert = k => k.tout ? succ.ok.size >= SUCC_L.length : !k.s || succ.ok.has(k.s);
 function skinMettre(id) {
   const k = SKINS.find(k => k.id === id && skinOuvert(k)) || SKINS[0];
   settings.skin = k.id; ROBE.motif.value = k === SKINS[0] ? -1 : k.motif || 0;
@@ -56,12 +57,13 @@ function skinTete(k) { // petite tête dessinée, aux couleurs de la robe
     `<g stroke="${E}" stroke-width="2"><ellipse cx="22" cy="31" rx="5" ry="6" fill="${k.oeil}"/><ellipse cx="42" cy="31" rx="5" ry="6" fill="${k.oeil}"/></g><path d="M22 27v8M42 27v8" stroke="${E}" stroke-width="3" stroke-linecap="round"/>` +
     `<path d="M29 39h6l-3 3.500Z" fill="#f28a9a"/><path d="M32 42q-3 5-7 2M32 42q3 5 7 2" fill="none" stroke="${si ? '#1c100c' : E}" stroke-width="2" stroke-linecap="round"/></svg>`;
 }
+const skinSecret = '<svg viewBox="0 0 64 56" aria-hidden="true"><path d="M9 28 10 4 26 13Q32 12 38 13L54 4 55 28Q60 52 32 52T9 28Z" fill="#4a4060" stroke="#140a26" stroke-width="3" stroke-linejoin="round"/><text x="32" y="43" text-anchor="middle" font-family="Bangers,Impact,sans-serif" font-size="30" fill="#efe9f7">?</text></svg>';
 function skinMenu() {
   const L = skinTxt(), S = str(), box = $('pSkins');
   box.innerHTML = `<h2>${sesc(L.title)} <span>${SKINS.filter(skinOuvert).length} / ${SKINS.length}</span></h2><div class="skins">` + SKINS.map(k => {
-    const ok = skinOuvert(k), mis = settings.skin === k.id, n = SUCC_N[k.s], q = k.s && S.it[k.s];
-    return `<button type="button" data-skin="${k.id}" aria-pressed="${mis}"${ok ? '' : ' aria-disabled="true"'}>${skinTete(k)}<b>${sesc(L.it[k.id])}</b>` +
-      (ok ? mis ? `<small>${sesc(L.mis)}</small>` : '' : `<small>🔒 ${sesc(q[1])}${n ? ` (${Math.min(n, succ.max[k.s] || 0)} / ${n}${q[2] || ''})` : ''}</small>`) + '</button>';
+    const ok = skinOuvert(k), mis = settings.skin === k.id, cache = k.tout && !ok, n = k.tout ? SUCC_L.length : SUCC_N[k.s], q = k.tout ? ['', L.tout] : k.s && S.it[k.s], fait = k.tout ? succ.ok.size : succ.max[k.s] || 0;
+    return `<button type="button" data-skin="${k.id}" aria-pressed="${mis}"${ok ? '' : ' aria-disabled="true"'}>${cache ? skinSecret : skinTete(k)}<b>${sesc(cache ? L.secret : L.it[k.id])}</b>` +
+      (ok ? mis ? `<small>${sesc(L.mis)}</small>` : '' : `<small>${cache ? '' : '🔒 '}${sesc(q[1])}${n ? ` (${Math.min(n, fait)} / ${n}${q[2] || ''})` : ''}</small>`) + '</button>';
   }).join('') + '</div>';
   for (const b of box.querySelectorAll('[data-skin]')) b.addEventListener('click', () => {
     const k = SKINS.find(k => k.id === b.dataset.skin); if (!skinOuvert(k)) return;

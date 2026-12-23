@@ -34,7 +34,8 @@ function showMenu(kind) {
   m.hidden = false; $('aim').style.display = 'none'; tutoRender(); tutoMenu();
   $('hud').classList.toggle('on', kind !== 'menu');
   const L = tr();
-  if (kind === 'menu') { $('mTitle').textContent = 'Nine Lines'; $('mSub').textContent = L.sub(RINGS); }
+  $('mTitle').classList.toggle('hl', kind === 'menu');
+  if (kind === 'menu') { $('mTitle').innerHTML = '<svg class="logo" viewBox="0 0 838 220" role="img" aria-label="Nine Lines"><use href="#logo"/></svg>'; $('mSub').textContent = L.sub(RINGS); }
   if (kind === 'pause') { $('mTitle').textContent = L.pause; $('mSub').textContent = L.pauseSub(got, RINGS, fmt(runT)); }
   if (kind === 'end') { $('mTitle').textContent = L.bravo; $('mSub').textContent = L.endSub(RINGS, fmt(runT)); }
   const nav = $('mBtns'); nav.innerHTML = '';

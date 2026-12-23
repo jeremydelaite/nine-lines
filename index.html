@@ -33,15 +33,17 @@ canvas{display:block;width:100vw;height:100vh;touch-action:none}
 #menu[hidden]{display:none}
 .panel{width:min(560px,100%);text-align:center}
 #menu.chat{place-items:start center;padding-top:5vh;background:radial-gradient(circle at 50% 30%,rgba(29,20,80,.05),rgba(20,10,38,.45))}
-#menu.chat h1{position:relative;color:transparent;background:repeating-linear-gradient(100deg,#f4d9a3 0 .34em,#c98a4c .34em .46em);-webkit-background-clip:text;background-clip:text;text-shadow:none;filter:drop-shadow(5px 5px 0 #ff4f8b) drop-shadow(5px 5px 0 #140a26)}
-#menu.chat h1::before,#menu.chat h1::after{content:'';position:absolute;top:-.3em;width:.34em;height:.38em;background:#f4d9a3;clip-path:polygon(50% 0,100% 100%,0 100%);-webkit-text-stroke:0}
-#menu.chat h1::before{left:.1em;transform:rotate(-14deg)}#menu.chat h1::after{left:.5em;transform:rotate(12deg)}
 h1{font:clamp(60px,12vw,124px)/.9 Bangers,Impact,sans-serif;letter-spacing:.02em;color:var(--sun);-webkit-text-stroke:3px var(--ink);text-shadow:6px 6px 0 var(--pink),12px 12px 0 var(--ink);margin:0 0 18px;transform:rotate(-3deg)}
+/* logo dessiné (src/logo.svg) */
+h1.hl{width:min(640px,90vw);max-width:100%;margin:0 auto 10px;transform:none;-webkit-text-stroke:0;text-shadow:none;line-height:0}
+.logo{display:block;width:100%;height:auto}
+#gate h1.hl,#loading h1.hl{width:min(760px,90vw);max-width:none;margin-bottom:26px}
 .box{background:#fff;color:var(--ink);border:4px solid var(--ink);box-shadow:8px 8px 0 var(--ink);padding:18px 20px;text-align:left}
 .box p{margin:0 0 12px;font-size:17px}
 /* commandes : une fiche par situation, touche à gauche, effet à droite */
 .panel:has(#pKeys:not([hidden])){width:min(900px,100%)}
 .panel:has(#pKeys:not([hidden])) h1{font-size:52px;-webkit-text-stroke-width:2px;width:fit-content;margin-inline:auto}
+.panel:has(#pKeys:not([hidden])) h1.hl{width:300px}
 .panel:has(#pKeys:not([hidden])) .box{padding-bottom:4px}
 .keys{columns:2 340px;column-gap:32px;font-size:15px;line-height:1.3}
 .keys section{break-inside:avoid;padding-bottom:12px}
@@ -154,11 +156,13 @@ button.mb.first{font-size:40px}
 #menu.skin{background:none}
 #menu.skin .panel{width:min(560px,46vw);transform:translateX(calc(-1*min(24vw,380px)))}
 #menu.skin h1{font-size:clamp(44px,6vw,84px);width:fit-content;margin-inline:auto}
+#menu.skin h1.hl{width:min(400px,100%)}
 #menu.skin #pSkins{max-height:min(58vh,640px)}
 @media(max-aspect-ratio:115/100){#menu.skin{place-items:end center}#menu.skin .panel{width:100%;transform:none;margin-bottom:0}#menu.skin h1{display:none}#menu.skin #pSkins{max-height:44vh}}
 </style>
 </head>
 <body>
+<svg id="logoSrc" width="0" height="0" aria-hidden="true" style="position:absolute"><defs><g id="lgL" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M0 105V15L52 105V15" transform="translate(0 0) rotate(-2 28 60)"/><path d="M0 15V105" transform="translate(99 3) rotate(2 28 60)"/><path d="M0 105V15L52 105V15" transform="translate(146 -1) rotate(-1 28 60)"/><path d="M46 15H0V105H46M0 60H36" transform="translate(246 2) rotate(1 28 60)"/><path d="M0 15V105H44" transform="translate(356 -2) rotate(-1 28 60)"/><path d="M0 15V105" transform="translate(446 2) rotate(2 28 60)"/><path d="M0 105V15L52 105V15" transform="translate(493 0) rotate(-1 28 60)"/><path d="M46 15H0V105H46M0 60H36" transform="translate(593 2) rotate(1 28 60)"/><path d="M54 30C46 8 4 8 4 36C4 64 56 56 56 84C56 112 10 114 0 90" transform="translate(687 -2) rotate(0 28 60)"/></g><g id="lgO" stroke-linejoin="round"><path d="M-15 40V-20Q-15 -27 -10 -23Q9 -7 15 15V40ZM67 40V-20Q67 -27 62 -23Q43 -7 37 15V40Z" transform="translate(0 0) rotate(-2 28 60)"/></g><mask id="lgM" maskUnits="userSpaceOnUse" x="-60" y="-60" width="900" height="260"><use href="#lgL" stroke="#fff" stroke-width="30"/></mask><clipPath id="lgP"><circle cx="738" cy="137" r="21"/></clipPath></defs><symbol id="logo" viewBox="-44 -46 838 220"><g transform="skewX(-5) translate(7 0)"><g transform="translate(0 0)" stroke="#140a26"><use href="#lgL" stroke-width="46"/><use href="#lgO" stroke-width="16" fill="#140a26"/></g><g transform="translate(3 3)" stroke="#140a26"><use href="#lgL" stroke-width="46"/><use href="#lgO" stroke-width="16" fill="#140a26"/></g><g transform="translate(6 6)" stroke="#140a26"><use href="#lgL" stroke-width="46"/><use href="#lgO" stroke-width="16" fill="#140a26"/></g><g transform="translate(9 9)" stroke="#140a26"><use href="#lgL" stroke-width="46"/><use href="#lgO" stroke-width="16" fill="#140a26"/></g><g transform="translate(9 9)" stroke="#ff4f8b"><use href="#lgL" stroke-width="36"/><use href="#lgO" stroke-width="6" fill="#ff4f8b"/></g><g transform="translate(7 7)" stroke="#ff4f8b"><use href="#lgL" stroke-width="36"/><use href="#lgO" stroke-width="6" fill="#ff4f8b"/></g><g transform="translate(5 5)" stroke="#ff4f8b"><use href="#lgL" stroke-width="36"/><use href="#lgO" stroke-width="6" fill="#ff4f8b"/></g><g transform="translate(0 0)" stroke="#140a26"><use href="#lgL" stroke-width="44"/><use href="#lgO" stroke-width="14" fill="#140a26"/></g><g stroke="#ffe3ac"><use href="#lgL" stroke-width="30"/><use href="#lgO" stroke-width="0" fill="#ffe3ac"/></g><path d="M-7 8V-11Q3 -3 6 8ZM59 8V-11Q49 -3 46 8Z" fill="#ff8fb3" stroke="#ff8fb3" stroke-width="3" stroke-linejoin="round" transform="translate(0 0) rotate(-2 28 60)"/><g mask="url(#lgM)"><g fill="#c9793a"><path d="M-16 43.5Q-6.5 43.05 3 50Q-6.5 54.75 -16 52.5ZM-16 59.5Q-5.5 59.05 5 66Q-5.5 70.75 -16 68.5ZM-16 75.5Q-7.0 75.05 2 82Q-7.0 86.75 -16 84.5ZM68 35.5Q58.5 35.05 49 42Q58.5 46.75 68 44.5ZM68 51.5Q57.5 51.05 47 58Q57.5 62.75 68 60.5ZM68 67.5Q59.0 67.05 50 74Q59.0 78.75 68 76.5Z" transform="translate(0 0) rotate(-2 28 60)"/><path d="M-16 29.5Q-6.5 29.05 3 36Q-6.5 40.75 -16 38.5ZM-16 45.5Q-5.5 45.05 5 52Q-5.5 56.75 -16 54.5ZM16 71.5Q6.0 71.05 -4 78Q6.0 82.75 16 80.5ZM16 87.5Q7.0 87.05 -2 94Q7.0 98.75 16 96.5Z" transform="translate(99 3) rotate(2 28 60)"/><path d="M-16 53.5Q-6.0 53.05 4 60Q-6.0 64.75 -16 62.5ZM-16 69.5Q-7.0 69.05 2 76Q-7.0 80.75 -16 78.5ZM68 27.5Q58.5 27.05 49 34Q58.5 38.75 68 36.5ZM68 43.5Q58.0 43.05 48 50Q58.0 54.75 68 52.5Z" transform="translate(146 -1) rotate(-1 28 60)"/><path d="M-16 31.5Q-6.5 31.05 3 38Q-6.5 42.75 -16 40.5ZM-16 73.5Q-6.0 73.05 4 80Q-6.0 84.75 -16 82.5ZM-16 89.5Q-7.5 89.05 1 96Q-7.5 100.75 -16 98.5Z" transform="translate(246 2) rotate(1 28 60)"/><path d="M-16 27.5Q-6.5 27.05 3 34Q-6.5 38.75 -16 36.5ZM-16 43.5Q-5.5 43.05 5 50Q-5.5 54.75 -16 52.5ZM-16 59.5Q-7.0 59.05 2 66Q-7.0 70.75 -16 68.5Z" transform="translate(356 -2) rotate(-1 28 60)"/><path d="M16 25.5Q6.5 25.05 -3 32Q6.5 36.75 16 34.5ZM16 41.5Q6.0 41.05 -4 48Q6.0 52.75 16 50.5ZM-16 69.5Q-6.0 69.05 4 76Q-6.0 80.75 -16 78.5ZM-16 85.5Q-7.0 85.05 2 92Q-7.0 96.75 -16 94.5Z" transform="translate(446 2) rotate(2 28 60)"/><path d="M-16 39.5Q-6.5 39.05 3 46Q-6.5 50.75 -16 48.5ZM-16 55.5Q-6.0 55.05 4 62Q-6.0 66.75 -16 64.5ZM68 47.5Q58.0 47.05 48 54Q58.0 58.75 68 56.5ZM68 63.5Q59.0 63.05 50 70Q59.0 74.75 68 72.5Z" transform="translate(493 0) rotate(-1 28 60)"/><path d="M-16 27.5Q-7.0 27.05 2 34Q-7.0 38.75 -16 36.5ZM-16 73.5Q-6.0 73.05 4 80Q-6.0 84.75 -16 82.5ZM-16 89.5Q-7.5 89.05 1 96Q-7.5 100.75 -16 98.5Z" transform="translate(593 2) rotate(1 28 60)"/></g><g stroke="#c9793a"><g transform="translate(687 -2) rotate(0 28 60)" fill="none" stroke-width="32" stroke-linecap="butt"><path d="M54 30C46 8 4 8 4 36C4 64 56 56 56 84C56 112 10 114 0 90" pathLength="100" stroke-dasharray="0 22 5 9 5 9 5 9 5 100"/><path d="M54 30C46 8 4 8 4 36C4 64 56 56 56 84C56 112 10 114 0 90" pathLength="100" stroke-dasharray="11 200" stroke-linecap="round"/></g></g></g><g fill="none" stroke-linecap="round"><path d="M8 141C120 158 240 128 360 141S600 152 716 143" stroke="#140a26" stroke-width="14"/><path d="M8 141C120 158 240 128 360 141S600 152 716 143" stroke="#ff4f8b" stroke-width="7"/></g><g fill="#ff4f8b" stroke="#140a26" stroke-width="6"><circle cx="738" cy="137" r="21"/></g><g clip-path="url(#lgP)" fill="none" stroke="#b3215c" stroke-width="3"><path d="M716 128Q738 118 760 130M714 138Q738 128 762 142M718 149Q738 139 760 153M724 114Q720 138 734 160M738 114Q734 138 748 160"/></g></g></symbol></svg>
 <canvas id="c"></canvas>
 <div id="aim"></div>
 <div id="hook"></div>
@@ -170,7 +174,7 @@ button.mb.first{font-size:40px}
 <div id="succ" role="status"></div>
 <div id="menu">
   <div class="panel">
-    <h1 id="mTitle">Nine Lines</h1>
+    <h1 id="mTitle" class="hl"><svg class="logo" viewBox="0 0 838 220" role="img" aria-label="Nine Lines"><use href="#logo"/></svg></h1>
     <p class="tag" id="mSub">Traverse la ville au bout de ta laine et attrape les 30 anneaux le plus vite possible.</p>
     <nav class="btns" id="mBtns"></nav>
     <div class="box sub" id="pKeys" hidden><div class="keys" id="keys"></div></div>
@@ -230,8 +234,8 @@ button.mb.first{font-size:40px}
     <p class="best" id="best"></p>
   </div>
 </div>
-<div id="gate"><div><h1>Nine Lines</h1><p id="gateTxt">Clique pour entrer dans la ville</p></div></div>
-<div id="loading" role="status"><div><h1>Nine Lines</h1><div class="fil"><i id="ldFil"></i><b id="ldBoule"></b></div><p id="ldTxt">Construction de la ville…</p></div></div>
+<div id="gate"><div><h1 class="hl"><svg class="logo" viewBox="0 0 838 220" role="img" aria-label="Nine Lines"><use href="#logo"/></svg></h1><p id="gateTxt">Clique pour entrer dans la ville</p></div></div>
+<div id="loading" role="status"><div><h1 class="hl"><svg class="logo" viewBox="0 0 838 220" role="img" aria-label="Nine Lines"><use href="#logo"/></svg></h1><div class="fil"><i id="ldFil"></i><b id="ldBoule"></b></div><p id="ldTxt">Construction de la ville…</p></div></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script>window.THREE || document.write('<script src="vendor/three.min.js"><\/script>'); // hors ligne : copie locale de three.js</script>
 <script>
@@ -4806,7 +4810,8 @@ function showMenu(kind) {
   m.hidden = false; $('aim').style.display = 'none'; tutoRender(); tutoMenu();
   $('hud').classList.toggle('on', kind !== 'menu');
   const L = tr();
-  if (kind === 'menu') { $('mTitle').textContent = 'Nine Lines'; $('mSub').textContent = L.sub(RINGS); }
+  $('mTitle').classList.toggle('hl', kind === 'menu');
+  if (kind === 'menu') { $('mTitle').innerHTML = '<svg class="logo" viewBox="0 0 838 220" role="img" aria-label="Nine Lines"><use href="#logo"/></svg>'; $('mSub').textContent = L.sub(RINGS); }
   if (kind === 'pause') { $('mTitle').textContent = L.pause; $('mSub').textContent = L.pauseSub(got, RINGS, fmt(runT)); }
   if (kind === 'end') { $('mTitle').textContent = L.bravo; $('mSub').textContent = L.endSub(RINGS, fmt(runT)); }
   const nav = $('mBtns'); nav.innerHTML = '';
@@ -7298,7 +7303,7 @@ const SUCC = [
   { g: 'voltige', items: [['vol', 1000], ['enchaine', 10], ['plongee', 50]] },
   { g: 'vitesse', items: [['kmh', 185], ['rasemotte']] },
   { g: 'explo', items: [['anneauOr'], ['tour'], ['roue'], ['metro', 10]] },
-  { g: 'rencontres', items: [['pigeons', 50], ['terreur', 300], ['chiens', 5], ['photo', 10], ['taxi', 10], ['bus', 20]] },
+  { g: 'rencontres', items: [['pigeons', 50], ['terreur', 200], ['chiens', 5], ['photo', 10], ['taxi', 10], ['bus', 20]] },
   { g: 'chat', items: [['tuto', TUTO_IDS.length], ['sieste'], ['toilette']] },
 ];
 const SUCC_CHRONO = 300; // s, pour les 30 anneaux
@@ -7316,7 +7321,7 @@ const SUCC_TXT = {
       kmh: ['Boulet de canon', 'Atteindre 185 km/h', ' km/h'], rasemotte: ['Moustaches au bitume', 'Frôler la rue à plus de 100 km/h au bout de la laine'],
       anneauOr: ['L\'Anneau d\'Or', 'Passer dans le grand anneau du parc'], tour: ['Le plus haut perchoir', 'Se poser sur le toit de la plus haute tour'],
       roue: ['Au cœur de la roue', 'Se poser au centre de la grande roue'], metro: ['Passager clandestin', 'Voyager 10 s sur le toit du métro', ' s'],
-      pigeons: ['Chat parmi les pigeons', 'Faire fuir 50 pigeons'], terreur: ['Terreur des toits', 'Faire fuir 300 pigeons'],
+      pigeons: ['Chat parmi les pigeons', 'Faire fuir 50 pigeons'], terreur: ['Terreur des toits', 'Faire fuir 200 pigeons'],
       chiens: ['Nez à truffe', 'S\'approcher de 5 chiens différents'], photo: ['Star du trottoir', 'Se faire prendre 10 fois en photo'],
       taxi: ['Course gratuite', 'Voyager 10 s sur un taxi', ' s'], bus: ['Sans ticket', 'Voyager 20 s sur un bus', ' s'],
       tuto: ['Bien dressé', 'Finir le tutoriel'], sieste: ['Sieste au soleil', 'S\'endormir sur un toit (ne plus bouger un moment)'],
@@ -7335,7 +7340,7 @@ const SUCC_TXT = {
       kmh: ['Cannonball', 'Reach 185 km/h', ' km/h'], rasemotte: ['Whiskers on the asphalt', 'Skim the street at over 100 km/h on the yarn'],
       anneauOr: ['The Golden Ring', 'Go through the big ring in the park'], tour: ['Highest perch', 'Land on the roof of the tallest tower'],
       roue: ['Heart of the wheel', 'Land on the hub of the Ferris wheel'], metro: ['Stowaway', 'Ride on the metro roof for 10 s', ' s'],
-      pigeons: ['Cat among the pigeons', 'Scare off 50 pigeons'], terreur: ['Rooftop terror', 'Scare off 300 pigeons'],
+      pigeons: ['Cat among the pigeons', 'Scare off 50 pigeons'], terreur: ['Rooftop terror', 'Scare off 200 pigeons'],
       chiens: ['Nose to nose', 'Walk up to 5 different dogs'], photo: ['Sidewalk star', 'Have your picture taken 10 times'],
       taxi: ['Free ride', 'Ride on a taxi for 10 s', ' s'], bus: ['No ticket', 'Ride on a bus for 20 s', ' s'],
       tuto: ['Well trained', 'Finish the tutorial'], sieste: ['Rooftop nap', 'Fall asleep on a roof (stay still for a while)'],
@@ -7414,8 +7419,8 @@ const sesc = s => s.replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
 function succAffiche() {
   if (succVu || !succFile.length) return;
   succVu = true;
-  const L = str(), id = succFile.shift(), [nom, quoi] = L.it[id], e = $('succ'), robe = SKINS.find(k => k.s === id);
-  e.innerHTML = `<i>★</i><div><small>${sesc(L.got)}</small><b>${sesc(nom)}</b><span>${sesc(quoi)}</span>${robe ? `<em>${sesc(skinTxt().neuf)} : ${sesc(skinTxt().it[robe.id])}</em>` : ''}</div>${robe ? skinTete(robe) : ''}`;
+  const L = str(), id = succFile.shift(), [nom, quoi] = L.it[id], e = $('succ'), robes = SKINS.filter(k => k.s === id || k.tout && skinOuvert(k) && !succFile.length), robe = robes[robes.length - 1]; // (le skin secret s'annonce avec le tout dernier succès)
+  e.innerHTML = `<i>★</i><div><small>${sesc(L.got)}</small><b>${sesc(nom)}</b><span>${sesc(quoi)}</span>${robe ? `<em>${sesc(skinTxt().neuf)} : ${robes.map(k => sesc(skinTxt().it[k.id])).join(', ')}</em>` : ''}</div>${robe ? skinTete(robe) : ''}`;
   e.classList.add('on');
   if (ac) { tn(784, .12, .11, 'triangle'); tn(988, .12, .11, 'triangle', .1); tn(1175, .14, .11, 'triangle', .2); tn(1568, .4, .1, 'triangle', .3); }
   setTimeout(() => { e.classList.remove('on'); setTimeout(() => { succVu = false; succAffiche(); }, 350); }, 4000);
@@ -7430,7 +7435,8 @@ function succMenu() {
 }
 // ---------- skins : les robes du chat, débloquées par des succès (15d) ----------
 // Le pelage est recoloré dans le rendu (ROBE et ROBE_F, dans 04b) : a = rayures, b = fond, c = parties claires, œil.
-// motif : 0 rayé, 1 siamois (masque, oreilles, pattes et queue sombres), 2 calico (taches). Sans « s », la robe est offerte.
+// motif : 0 rayé, 1 siamois (masque, oreilles, pattes et queue sombres), 2 calico (taches). Sans « s », la robe est offerte ;
+// « tout » : il faut tous les succès, et la robe reste secrète (silhouette, sans nom) jusque-là.
 const SKINS = [
   { id: 'tigre', a: '#2a1d14', b: '#857362', c: '#fff0dc', oeil: '#5fae4e' },
   { id: 'roux', s: 'pigeons', a: '#a8420f', b: '#e8893a', c: '#fff0d8', oeil: '#7ec04a' },
@@ -7441,14 +7447,14 @@ const SKINS = [
   { id: 'siamois', s: 'metro', motif: 1, a: '#4a3026', b: '#cdb795', c: '#e2d0b2', oeil: '#3f9cf5' },
   { id: 'calico', s: 'bus', motif: 2, a: '#2b2430', b: '#e8893a', c: '#fff6ea', oeil: '#7ec04a' },
   { id: 'rose', s: 'roue', a: '#e0488c', b: '#ff9cc6', c: '#d8f4ff', oeil: '#4fc8ff' },
-  { id: 'or', s: 'anneauOr', a: '#a86a08', b: '#f5bd2c', c: '#fff0a8', oeil: '#5ff6ff' },
+  { id: 'or', tout: true, a: '#a86a08', b: '#f5bd2c', c: '#fff0a8', oeil: '#5ff6ff' },
 ];
 const SKIN_TXT = {
-  fr: { title: 'Skins', neuf: 'Nouveau skin', mis: 'Porté', it: { tigre: 'Tigré', roux: 'Roux', blanc: 'Flocon', gris: 'Chartreux', noir: 'Minuit', smoking: 'Smoking', siamois: 'Siamois', calico: 'Calico', rose: 'Barbe à papa', or: 'Chat d\'or' } },
-  en: { title: 'Skins', neuf: 'New skin', mis: 'Equipped', it: { tigre: 'Tabby', roux: 'Ginger', blanc: 'Snowflake', gris: 'Blue', noir: 'Midnight', smoking: 'Tuxedo', siamois: 'Siamese', calico: 'Calico', rose: 'Cotton candy', or: 'Golden cat' } },
+  fr: { title: 'Skins', neuf: 'Nouveau skin', mis: 'Porté', secret: 'Skin secret', tout: 'Débloquer tous les succès', it: { tigre: 'Tigré', roux: 'Roux', blanc: 'Flocon', gris: 'Chartreux', noir: 'Minuit', smoking: 'Smoking', siamois: 'Siamois', calico: 'Calico', rose: 'Barbe à papa', or: 'Chat d\'or' } },
+  en: { title: 'Skins', neuf: 'New skin', mis: 'Equipped', secret: 'Secret skin', tout: 'Unlock every achievement', it: { tigre: 'Tabby', roux: 'Ginger', blanc: 'Snowflake', gris: 'Blue', noir: 'Midnight', smoking: 'Tuxedo', siamois: 'Siamese', calico: 'Calico', rose: 'Cotton candy', or: 'Golden cat' } },
 };
 const skinTxt = () => SKIN_TXT[settings.lang] || SKIN_TXT.fr;
-const skinOuvert = k => !k.s || succ.ok.has(k.s);
+const skinOuvert = k => k.tout ? succ.ok.size >= SUCC_L.length : !k.s || succ.ok.has(k.s);
 function skinMettre(id) {
   const k = SKINS.find(k => k.id === id && skinOuvert(k)) || SKINS[0];
   settings.skin = k.id; ROBE.motif.value = k === SKINS[0] ? -1 : k.motif || 0;
@@ -7486,12 +7492,13 @@ function skinTete(k) { // petite tête dessinée, aux couleurs de la robe
     `<g stroke="${E}" stroke-width="2"><ellipse cx="22" cy="31" rx="5" ry="6" fill="${k.oeil}"/><ellipse cx="42" cy="31" rx="5" ry="6" fill="${k.oeil}"/></g><path d="M22 27v8M42 27v8" stroke="${E}" stroke-width="3" stroke-linecap="round"/>` +
     `<path d="M29 39h6l-3 3.500Z" fill="#f28a9a"/><path d="M32 42q-3 5-7 2M32 42q3 5 7 2" fill="none" stroke="${si ? '#1c100c' : E}" stroke-width="2" stroke-linecap="round"/></svg>`;
 }
+const skinSecret = '<svg viewBox="0 0 64 56" aria-hidden="true"><path d="M9 28 10 4 26 13Q32 12 38 13L54 4 55 28Q60 52 32 52T9 28Z" fill="#4a4060" stroke="#140a26" stroke-width="3" stroke-linejoin="round"/><text x="32" y="43" text-anchor="middle" font-family="Bangers,Impact,sans-serif" font-size="30" fill="#efe9f7">?</text></svg>';
 function skinMenu() {
   const L = skinTxt(), S = str(), box = $('pSkins');
   box.innerHTML = `<h2>${sesc(L.title)} <span>${SKINS.filter(skinOuvert).length} / ${SKINS.length}</span></h2><div class="skins">` + SKINS.map(k => {
-    const ok = skinOuvert(k), mis = settings.skin === k.id, n = SUCC_N[k.s], q = k.s && S.it[k.s];
-    return `<button type="button" data-skin="${k.id}" aria-pressed="${mis}"${ok ? '' : ' aria-disabled="true"'}>${skinTete(k)}<b>${sesc(L.it[k.id])}</b>` +
-      (ok ? mis ? `<small>${sesc(L.mis)}</small>` : '' : `<small>🔒 ${sesc(q[1])}${n ? ` (${Math.min(n, succ.max[k.s] || 0)} / ${n}${q[2] || ''})` : ''}</small>`) + '</button>';
+    const ok = skinOuvert(k), mis = settings.skin === k.id, cache = k.tout && !ok, n = k.tout ? SUCC_L.length : SUCC_N[k.s], q = k.tout ? ['', L.tout] : k.s && S.it[k.s], fait = k.tout ? succ.ok.size : succ.max[k.s] || 0;
+    return `<button type="button" data-skin="${k.id}" aria-pressed="${mis}"${ok ? '' : ' aria-disabled="true"'}>${cache ? skinSecret : skinTete(k)}<b>${sesc(cache ? L.secret : L.it[k.id])}</b>` +
+      (ok ? mis ? `<small>${sesc(L.mis)}</small>` : '' : `<small>${cache ? '' : '🔒 '}${sesc(q[1])}${n ? ` (${Math.min(n, fait)} / ${n}${q[2] || ''})` : ''}</small>`) + '</button>';
   }).join('') + '</div>';
   for (const b of box.querySelectorAll('[data-skin]')) b.addEventListener('click', () => {
     const k = SKINS.find(k => k.id === b.dataset.skin); if (!skinOuvert(k)) return;

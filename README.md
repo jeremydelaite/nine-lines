@@ -107,7 +107,7 @@ Les fichiers de `src/js/` sont assemblés dans l'ordre de leur numéro et partag
 
 | Fichiers | Contenu |
 |---|---|
-| `src/page.html`, `src/style.css`, `src/favicon.svg` | structure, style et icône de l'interface |
+| `src/page.html`, `src/style.css`, `src/favicon.svg`, `src/logo.svg` | structure, style, icône et logo (dessiné par `outils/logo.py`) |
 | `01` – `02` | textes, réglages, outils communs |
 | `03`, `03b` | la ville, le parc, les monuments, la circulation, le cycle jour et nuit |
 | `04` | formes simples du héros, qui pilotent le modèle 3D |

@@ -13,6 +13,7 @@
 </style>
 </head>
 <body>
+/*@LOGO@*/
 <canvas id="c"></canvas>
 <div id="aim"></div>
 <div id="hook"></div>
@@ -24,7 +25,7 @@
 <div id="succ" role="status"></div>
 <div id="menu">
   <div class="panel">
-    <h1 id="mTitle">Nine Lines</h1>
+    <h1 id="mTitle" class="hl"><svg class="logo" viewBox="0 0 838 220" role="img" aria-label="Nine Lines"><use href="#logo"/></svg></h1>
     <p class="tag" id="mSub">Traverse la ville au bout de ta laine et attrape les 30 anneaux le plus vite possible.</p>
     <nav class="btns" id="mBtns"></nav>
     <div class="box sub" id="pKeys" hidden><div class="keys" id="keys"></div></div>
@@ -84,8 +85,8 @@
     <p class="best" id="best"></p>
   </div>
 </div>
-<div id="gate"><div><h1>Nine Lines</h1><p id="gateTxt">Clique pour entrer dans la ville</p></div></div>
-<div id="loading" role="status"><div><h1>Nine Lines</h1><div class="fil"><i id="ldFil"></i><b id="ldBoule"></b></div><p id="ldTxt">Construction de la ville…</p></div></div>
+<div id="gate"><div><h1 class="hl"><svg class="logo" viewBox="0 0 838 220" role="img" aria-label="Nine Lines"><use href="#logo"/></svg></h1><p id="gateTxt">Clique pour entrer dans la ville</p></div></div>
+<div id="loading" role="status"><div><h1 class="hl"><svg class="logo" viewBox="0 0 838 220" role="img" aria-label="Nine Lines"><use href="#logo"/></svg></h1><div class="fil"><i id="ldFil"></i><b id="ldBoule"></b></div><p id="ldTxt">Construction de la ville…</p></div></div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
 <script>window.THREE || document.write('<script src="vendor/three.min.js"><\/script>'); // hors ligne : copie locale de three.js</script>
 <script>
