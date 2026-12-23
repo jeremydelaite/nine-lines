@@ -15,14 +15,14 @@ const TXT = {
     newRun: 'Nouvelle course', spin: 'VRILLE!', slideFx: 'GLISSE!', done: 'FINI !',
     controls: 'Commandes', options: 'Options', back: 'Retour', restart: 'Recommencer la course', home: 'Menu principal',
     cont: 'Continuer la balade', ld: ['Construction de la ville…', 'Le chat se réveille…', 'Le soleil dessine les ombres…', 'Prêt !'], gate: 'Clique pour entrer dans la ville', freeRoam: 'Balade libre : la ville est à toi !',
-    keys: [['Souris', 'regarder'], ['ZQSD / WASD', 'marcher (tenir : trotter), diriger'], ['Shift', 'galoper (reste actif 3 s) ; tenu ou double appui : sprinter'],
-      ['Clic gauche maintenu', 'se balancer'], ['Clic droit', 'coup de laine : une impulsion vers le point visé (toutes les 2 s ; en l\'air, même sans immeuble)'], ['À l\'arrêt : laine sur un mur, reculer, lâcher', 'lance-pierre'], ['Au bord d\'un toit, à l\'arrêt ou en marchant : C', 'se suspendre au rebord'], ['Suspendu', 'Z / Espace se hisser, Q-D se déplacer, S ou C lâcher'],
-      ['Espace', 'sauter, lâcher la laine'], ['Espace maintenu au sol', 'saut chargé : il se ramasse, puis saute plus haut quand tu lâches'], ['Espace en l\'air', 'double saut (salto)'], ['S seul', 'marche arrière'], ['S + Espace', 'salto arrière (au sol ou en l\'air)'],
-      ['C', 'glissade (plus longue avec de l\'élan) ; en chute, maintenu : plongée qui donne de l\'élan au fil suivant ; pendant un balancement : le fil file, on frôle la rue ; en l\'air, glisse dès l\'atterrissage ; Espace pour un saut boosté, Shift pour se relever en sprint'],
-      ['F en l\'air', 'vrille : salto avant/arrière ou roue gauche/droite selon la direction (deux touches : en diagonale), et repart par là (2 par saut)'],
-      ['Avancer contre un mur', 'grimper'], ['+ Shift contre un mur', 'courir à la verticale'], ['Gauche/droite sur un mur', 'courir le long du mur'],
-      ['Espace sur un mur', 'rebondir'], ['R', 'recommencer la course'],
-      ['Astuce', 'le cercle cyan montre où la pelote s\'accroche ; lâche en montant pour bondir']]
+    keys: [
+      ['Au sol', [['Z Q S D', 'marcher, puis trotter'], ['Shift', 'galoper'], ['Shift maintenu', 'sprinter'], ['C', 'glisser'], ['Espace', 'sauter'], ['Espace maintenu', 'saut chargé, plus haut'], ['S + Espace', 'salto arrière']]],
+      ['En l\'air', [['Espace', 'double saut'], ['S + Espace', 'salto arrière'], ['F + direction', 'vrille (2 par saut)'], ['C maintenu', 'plonger pour prendre de l\'élan']]],
+      ['Partie', [['Souris', 'regarder'], ['R', 'recommencer la course'], ['Échap', 'pause']]],
+      ['La laine', [['Clic gauche maintenu', 'se balancer ; lâche en montant'], ['C maintenu', 'frôler la rue pendant l\'arc'], ['Clic droit', 'coup de laine (toutes les 2 s)'], ['Clic gauche + S', 'lance-pierre : à l\'arrêt, vise un mur, recule, lâche']]],
+      ['Murs et toits', [['Z', 'face au mur : grimper'], ['Shift + Z', 'courir à la verticale'], ['Q / D', 'courir le long du mur'], ['Espace', 'rebondir'], ['C', 'au bord d\'un toit : se suspendre']]],
+      ['Suspendu', [['Z / Espace', 'se hisser'], ['Q / D', 'se déplacer'], ['S / C', 'lâcher']]]
+    ]
   },
   en: {
     noEngine: 'The 3D engine could not load.',
@@ -36,14 +36,14 @@ const TXT = {
     newRun: 'New run', spin: 'SPIN!', slideFx: 'SLIDE!', done: 'DONE!',
     controls: 'Controls', options: 'Options', back: 'Back', restart: 'Restart the run', home: 'Main menu',
     cont: 'Keep exploring', ld: ['Building the city…', 'The cat is waking up…', 'The sun is casting shadows…', 'Ready!'], gate: 'Click to enter the city', freeRoam: 'Free roam: the city is yours!',
-    keys: [['Mouse', 'look around'], ['WASD / ZQSD', 'walk (hold: trot), steer'], ['Shift', 'gallop (stays on for 3 s); held or double-tap: sprint'],
-      ['Hold left click', 'swing'], ['Right click', 'yarn tug: one impulse toward the aimed point (every 2 s; in the air, even with no building)'], ['Standing: yarn a wall, back up, let go', 'slingshot'], ['At a roof edge, standing or walking: C', 'hang from the edge'], ['Hanging', 'W / Space climb up, A-D shimmy, S or C let go'],
-      ['Space', 'jump, let go of the yarn'], ['Hold Space on the ground', 'charged jump: crouches, then leaps higher when you let go'], ['Space in the air', 'double jump (flip)'], ['S alone', 'walk backwards'], ['S + Space', 'backflip (ground or air)'],
-      ['C', 'slide (longer with more speed); held while falling: dive that boosts your next swing; while swinging: let the line out and skim the street; in the air, slides as soon as you land; Space for a boosted jump, Shift to get up sprinting'],
-      ['F in the air', 'spin: front/back flip or left/right cartwheel by direction (two keys: diagonal), dashing that way (2 per jump)'],
-      ['Push into a wall', 'climb'], ['+ Shift on a wall', 'run straight up'], ['Left/right on a wall', 'wall run'],
-      ['Space on a wall', 'wall jump'], ['R', 'restart the run'],
-      ['Tip', 'the cyan circle shows where your yarn ball will stick; let go on the way up to leap']]
+    keys: [
+      ['On the ground', [['W A S D', 'walk, then trot'], ['Shift', 'gallop'], ['Hold Shift', 'sprint'], ['C', 'slide'], ['Space', 'jump'], ['Hold Space', 'charged jump, higher'], ['S + Space', 'backflip']]],
+      ['In the air', [['Space', 'double jump'], ['S + Space', 'backflip'], ['F + direction', 'spin (2 per jump)'], ['Hold C', 'dive to gain speed']]],
+      ['Game', [['Mouse', 'look around'], ['R', 'restart the run'], ['Esc', 'pause']]],
+      ['Yarn', [['Hold left click', 'swing; let go on the way up'], ['Hold C', 'skim the street mid-swing'], ['Right click', 'yarn tug (every 2 s)'], ['Left click + S', 'slingshot: standing, aim at a wall, back up, let go']]],
+      ['Walls and roofs', [['W', 'facing a wall: climb'], ['Shift + W', 'run straight up'], ['A / D', 'run along the wall'], ['Space', 'wall jump'], ['C', 'at a roof edge: hang']]],
+      ['Hanging', [['W / Space', 'climb up'], ['A / D', 'shimmy'], ['S / C', 'let go']]]
+    ]
   }
 };
 const CAM_K = { pres: .75, norm: 1, loin: 1.6 }; // distance de la caméra : proche, normale, lointaine

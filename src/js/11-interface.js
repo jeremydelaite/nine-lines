@@ -69,7 +69,7 @@ function applyLang() {
   const L = tr();
   document.documentElement.lang = settings.lang;
   const esc = s => s.replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
-  $('keys').innerHTML = L.keys.map(([k, d]) => `<li><b>${esc(k)}</b>${esc(d)}</li>`).join('');
+  $('keys').innerHTML = L.keys.map(([t, l]) => `<section><h2>${esc(t)}</h2><dl>${l.map(([k, d]) => `<div><dt>${esc(k)}</dt><dd>${esc(d)}</dd></div>`).join('')}</dl></section>`).join('');
   $('gateTxt').textContent = L.gate;
   $('lSens').textContent = L.sens; $('lLang').textContent = L.lang; $('lMusic').textContent = L.music; $('lSfx').textContent = L.sfx;
   $('lCam').textContent = L.cam; CAM_BTN.forEach(([id], i) => { $(id).textContent = L.camV[i]; });

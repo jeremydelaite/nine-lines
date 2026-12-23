@@ -176,7 +176,13 @@ void main(){ vec3 n=normalize(vN); float l=dot(n,sunDir);
   }
  } else if(n.y>.5){ c=vC*lum*mix(.62,.8,max(sunDir.y,0.))*warm; }
  gl_FragColor=vec4(fogMix(c,fogCol,fogNear,fogFar,vF,vW),1.); }`;
-const OV = `varying float vF; varying vec3 vW; void main(){ vec4 w=modelMatrix*instanceMatrix*vec4(position,1.); vW=w.xyz; vec4 mv=viewMatrix*w; vF=-mv.z; gl_Position=projectionMatrix*mv; }`;
+// contour d'encre : une boîte un peu plus grande (t en tout), vue de l'intérieur. À moins de 22 m de la caméra il s'amincit avec la
+// distance : sinon, de près, il se voyait comme une planche noire détachée du mur, et en rasant une façade on en voyait l'envers
+const OV = `varying float vF; varying vec3 vW; void main(){ mat4 m=modelMatrix*instanceMatrix;
+ vec3 s=vec3(length(m[0].xyz),length(m[1].xyz),length(m[2].xyz)); float t=min(.9,min(s.x,min(s.y,s.z))/3.); // (t : même règle que dans boxes)
+ vec3 r=cameraPosition-m[3].xyz, l=vec3(dot(r,m[0].xyz),dot(r,m[1].xyz),dot(r,m[2].xyz))/s;
+ float d=length(max(abs(l)-(s-t)*.5,0.)); // distance de la caméra à la vraie boîte
+ vec4 w=m*vec4(position*(s-t+min(t,d*.04))/s,1.); vW=w.xyz; vec4 mv=viewMatrix*w; vF=-mv.z; gl_Position=projectionMatrix*mv; }`;
 const OF = `uniform vec3 ink; uniform vec3 fogCol; uniform float fogNear, fogFar; varying float vF; varying vec3 vW;
 ${FOGF}
 void main(){ gl_FragColor=vec4(fogMix(ink,fogCol,fogNear,fogFar,vF,vW),1.); }`;
