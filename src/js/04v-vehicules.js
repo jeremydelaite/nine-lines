@@ -31,7 +31,7 @@ function vehicule3D(nom, nb, ombre) {
   return {
     debut() { for (const L of lots) L.n = 0; },
     place(mat, pres, c, frein) { const L = lots[pres ? 0 : 1], i = L.n++; L.m.setMatrixAt(i, mat); L.m.setColorAt(i, c); L.frein.setX(i, frein); },
-    fin() { for (const L of lots) { L.m.count = L.o.count = L.n; for (const a of [L.m.instanceMatrix, L.m.instanceColor, L.frein]) a.needsUpdate = true; } },
+    fin() { for (const L of lots) { L.m.count = L.o.count = L.n; L.m.visible = L.o.visible = L.n > 0; if (L.n) for (const a of [L.m.instanceMatrix, L.m.instanceColor, L.frein]) a.needsUpdate = true; } },
   };
 }
 VEHI.nuit = { value: 0 };
@@ -45,6 +45,7 @@ function vehiculePose(cr, base, q, dt) { // base : au sol, au milieu ; q : sa di
   const { m, r, p: w, q: qr, s, sr, blanc, z } = VEHI_T, C = TRAINS[cr.modele], cp = camera.position, pres = Math.hypot(base.x - cp.x, base.y - cp.y, base.z - cp.z) < VEHI.pres, cur = cr.cur ?? cr.sp;
   // il plonge un peu du nez au freinage, se cabre un peu au démarrage ; les feux rouges s'allument quand il freine ou attend
   if (dt > 0) { const a = Math.max(-16, Math.min(8, (cur - (cr.vAv ?? cur)) / dt)); cr.vAv = cur; cr.acc = (cr.acc || 0) + (a - (cr.acc || 0)) * Math.min(1, dt * 6); cr.fr = (cr.fr || 0) + ((a < -1.5 || cur < .5 ? 1 : 0) - (cr.fr || 0)) * Math.min(1, dt * 12); }
+  if (horsVue(base.x, 1.5, base.z, 8)) return;
   qr.copy(q).multiply(QL.setFromAxisAngle(XAX, -(cr.acc || 0) * (cr.kind === 'bus' || cr.kind === 'truck' ? .0012 : .0028)));
   VEHI_M[cr.modele].place(m.compose(base, qr, s), pres, cr.c, cr.fr || 0);
   const rot = cr.s * cr.d / C.r; m.compose(base, q, s); sr.set(C.l * C.r, C.r, C.r);
@@ -61,6 +62,7 @@ function veloPose(cr, base, q, dt) {
   const a = cr.arret || 0, ph = (cr.tour || 0) * 6.283;
   qr.copy(q).multiply(VELO_T.q.setFromAxisAngle(VELO_T.z, VELO.penche * a + Math.sin(ph) * .025 * (1 - a)));
   (cr.mat || (cr.mat = new THREE.Matrix4())).compose(base, qr, s); cr.distV = dist;
+  if (horsVue(base.x, 1.5, base.z, 3)) { cr.distV = 1e9; return; }
   VEHI_M.velo.place(cr.mat, pres, cr.c, 0);
   const rot = cr.s * cr.d / C.r; for (const zz of C.z) VEHI_M.roueVelo.place(r.compose(w.set(0, C.r, zz), qr.setFromAxisAngle(XAX, rot), VEHI_T.sr.setScalar(C.r)).premultiply(cr.mat), pres, blanc, 0);
   VEHI_M.pedalier.place(r.compose(w.set(0, ...VELO.ped), qr.setFromAxisAngle(XAX, ph), s).premultiply(cr.mat), pres, blanc, 0);

@@ -54,17 +54,18 @@ const blobDogs = blobs(DOGS.map(() => [0, 0, 0, 1, 1, 0, -.9]));
 const BLOB_CHAT = { ventre: .45, patte: 1.3, l: 1.15, L: 2, p: .42 }; // sous le ventre : pâle et allongé ; sous chaque patte : petit et marqué
 const blobHero = blobs([BLOB_CHAT.ventre, ...Array(4).fill(BLOB_CHAT.patte)].map(f => [0, 0, 0, 1, 1, 0, -f]));
 const bM = new THREE.Matrix4(), bQ = new THREE.Quaternion(), bS = new V3(), bP = new V3(), bC = new V3(), bX = new V3(), bZ = new V3();
-let blobHeroChk = 0, blobHeroHit = null, blobB = null; // blobB : tout B sauf les accroches des câbles (calculé une fois)
+let blobHeroChk = 0, blobHeroHit = null, blobB = null; const blobO = new V3(); // blobB : ce qu'il y a autour, sauf les accroches des câbles
 function updateBlobs() {
   blobU.op.value = .22 + .2 * dayAmt;
   for (let i = 0; i < cars.length; i++) {
     const cr = cars[i], D = cr.dim; if (!cr.q) continue; bP.set(cr.x, .05, cr.z); bS.set(D.W * 1.5 + .6, 1, D.L * 1.25 + .6); bM.compose(bP, cr.q, bS); blobCars.setMatrixAt(i, bM);
   }
   blobCars.instanceMatrix.needsUpdate = true;
-  for (let i = 0; i < peds.length; i++) {
-    const pd = peds[i], al = pd.lie || 0; bP.set((pd.x || 0) - Math.sin(pd.yaw || 0) * 1.1 * al, CURB + .05, (pd.z || 0) - Math.cos(pd.yaw || 0) * 1.1 * al); bS.setScalar(pd.loin ? 0 : 1.6 + .9 * al).setY(1); // (tombé : sous le corps, pas sous les pieds)
-    bM.compose(bP, Q0, bS); blobPeds.setMatrixAt(i, bM);
+  let np = 0; for (let i = 0; i < peds.length; i++) {
+    const pd = peds[i]; if (pd.loin || pd.hors) continue; const al = pd.lie || 0; bP.set((pd.x || 0) - Math.sin(pd.yaw || 0) * 1.1 * al, CURB + .05, (pd.z || 0) - Math.cos(pd.yaw || 0) * 1.1 * al); bS.setScalar(1.6 + .9 * al).setY(1); // (tombé : sous le corps, pas sous les pieds)
+    bM.compose(bP, Q0, bS); blobPeds.setMatrixAt(np++, bM);
   }
+  blobPeds.count = np;
   blobPeds.instanceMatrix.needsUpdate = true;
   RP.folk.forEach((f, i) => { bP.set(f.px, f.y + .03, f.pz); bS.setScalar(1.5 - (f.saut || 0)).setY(1); bM.compose(bP, Q0, bS); blobFolk.setMatrixAt(i, bM); }); blobFolk.instanceMatrix.needsUpdate = true;
   DOGS.forEach((g, i) => { bP.set(g.x || 0, g.libre ? .04 : CURB + .05, g.z || 0); bQ.setFromAxisAngle(Y, g.yaw || 0); bS.set(g.vu ? g.s * 1.1 : 0, 1, g.vu ? g.s * 2.3 : 0); bM.compose(bP, bQ, bS); blobDogs.setMatrixAt(i, bM); }); blobDogs.instanceMatrix.needsUpdate = true;
@@ -74,7 +75,10 @@ function updateBlobs() {
   }
   blobPig.instanceMatrix.needsUpdate = true;
   // héros : la tache suit le sol ou le toit juste en dessous ; elle s'élargit et pâlit avec la hauteur
-  if ((blobHeroChk = (blobHeroChk + 1) % 2) === 0) blobHeroHit = raycast(p, DOWN, 90, blobB || (blobB = B.filter(b => !b.cable)));
+  if ((blobHeroChk = (blobHeroChk + 1) % 2) === 0) { // (on ne garde que ce qui est autour du chat, relu quand il a bougé de 6 m)
+    if (!blobB || Math.hypot(p.x - blobO.x, p.z - blobO.z) > 6) { blobO.copy(p); blobB = B.filter(b => !b.cable && (b.vel || b.max.x > p.x - 8 && b.min.x < p.x + 8 && b.max.z > p.z - 8 && b.min.z < p.z + 8)); }
+    blobHeroHit = raycast(p, DOWN, 90, blobB);
+  }
   const h = blobHeroHit;
   const mur = wallN && !grounded, ok = mur || h && h.n.y > .7;
   if (ok) {

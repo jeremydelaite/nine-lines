@@ -103,7 +103,7 @@ void main(){ vT=btype; vBC=instanceMatrix[3].xz; vec4 w=modelMatrix*instanceMatr
 const BF = `uniform vec3 sunDir, sunC, skyC; uniform vec3 fogCol; uniform float fogNear, fogFar, lum, night;
 varying vec3 vN; varying vec3 vW; varying vec3 vC; varying float vF; varying vec2 vHb; varying float vT; varying vec2 vBC;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-${FOGF}
+${FOGF}${ECLF}
 void main(){ vec3 n=normalize(vN); float l=dot(n,sunDir);
  // aplats BD : trois tons nets, teintés chaud côté soleil et froid (couleur du ciel) côté ombre
  float band=l>.45?1.18:(l>-.05?.86:.62);
@@ -189,6 +189,7 @@ void main(){ vec3 n=normalize(vN); float l=dot(n,sunDir);
   }
   }
  } else if(n.y>.5){ c=vC*lum*mix(.62,.8,max(sunDir.y,0.))*warm; }
+ c+=(vC*.5+.08)*eclaire(vW,n)*(1.-min(1.,max(c.r,max(c.g,c.b))));
  gl_FragColor=vec4(fogMix(c,fogCol,fogNear,fogFar,vF,vW),1.); }`;
 // contour d'encre : une boîte un peu plus grande (t en tout), vue de l'intérieur. À moins de 22 m de la caméra il s'amincit avec la
 // distance : sinon, de près, il se voyait comme une planche noire détachée du mur, et en rasant une façade on en voyait l'envers
@@ -200,7 +201,7 @@ const OV = `varying float vF; varying vec3 vW; void main(){ mat4 m=modelMatrix*i
 const OF = `uniform vec3 ink; uniform vec3 fogCol; uniform float fogNear, fogFar; varying float vF; varying vec3 vW;
 ${FOGF}
 void main(){ gl_FragColor=vec4(fogMix(ink,fogCol,fogNear,fogFar,vF,vW),1.); }`;
-const fogU = { fogCol: { value: FOG }, fogNear: { value: FN }, fogFar: { value: FF }, lum: lumU, night: nightU, fogSun: { value: SUN }, fogGlow: { value: GLOW } };
+const fogU = { fogCol: { value: FOG }, fogNear: { value: FN }, fogFar: { value: FF }, lum: lumU, night: nightU, ...ECL, fogSun: { value: SUN }, fogGlow: { value: GLOW } };
 const box = new THREE.BoxGeometry(1, 1, 1);
 const inkU = { value: new THREE.Color('#140a26') };
 // pose une liste de boîtes {pos, size, q, c} en deux InstancedMesh : remplissage + contour noir
@@ -419,7 +420,7 @@ const groundMatOf = slab => new THREE.ShaderMaterial({
   uniforms: { ...fogU },
   vertexShader: `varying vec3 vW; varying float vF; varying float vNy; void main(){ vec4 w=modelMatrix*${slab ? 'instanceMatrix*' : ''}vec4(position,1.); vW=w.xyz; vNy=normal.y; vec4 mv=viewMatrix*w; vF=-mv.z; gl_Position=projectionMatrix*mv; }`,
   fragmentShader: `uniform vec3 fogCol; uniform float fogNear, fogFar, lum, night; varying vec3 vW; varying float vF; varying float vNy;
-  ${FOGF}
+  ${FOGF}${ECLF}
   void main(){ float P=${P}.,S=${BS}.; vec2 q=mod(vW.xz+S*.5,P); bool bx=q.x<S, bz=q.y<S; vec3 c;
    if(bx&&bz){ c=vec3(.36,.28,.5); if(q.x<1.2||q.x>S-1.2||q.y<1.2||q.y>S-1.2) c=vec3(.12,.08,.2); }
    else { c=vec3(.17,.13,.27); vec2 r=q-S-${RD / 2}.;
@@ -443,7 +444,7 @@ const groundMatOf = slab => new THREE.ShaderMaterial({
    if(e>${EDGE.toFixed(1)}){ c=vec3(.42,.32,.55); vec2 t=fract(vW.xz/3.); if(t.x<.06||t.y<.06) c*=.85; }
    if(e>${(ISL - 1.6).toFixed(1)}) c=vec3(.12,.08,.2);
    if(e>${(ISL - 1).toFixed(1)}) c=vec3(1.,.82,.3);
-   c*=lum;
+   vec3 k=mix(c,vec3(dot(c,vec3(.33))),.6); c=c*lum+(k*(1.15-.8*k)+.06)*eclaire(vW,vec3(0.,1.,0.));
    gl_FragColor=vec4(fogMix(c,fogCol,fogNear,fogFar,vF,vW),1.); }`
 });
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(ISL * 2, ISL * 2), groundMatOf(false));

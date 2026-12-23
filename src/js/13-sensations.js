@@ -156,34 +156,68 @@ function emitFx(dt) {
 
 // --- laine : elle part de la main en une fraction de seconde, ondule puis se tend ; une étoile de laine marque l'impact ---
 let webAge = 9, webSplatDone = true, snapT = 0; // snapT : le fil revient en claquant vers la pelote après le lâcher
-const WEB_SEG = 24;
+const WEB_SEG = 24, FIL_SEG = 60; // points de la corde simulée ; anneaux du brin dessiné, posés sur une courbe douce entre ces points
 function waveGeo(r) {
-  const g = new THREE.CylinderGeometry(r, r, 1, 6, WEB_SEG, true);
-  g.userData.base = g.attributes.position.array.slice();
+  const g = new THREE.CylinderGeometry(r, r, 1, 8, FIL_SEG, true);
+  g.userData.base = g.attributes.position.array.slice(); g.setAttribute('axe', new THREE.BufferAttribute(new Float32Array(g.attributes.position.array.length), 3));
   return g;
 }
 webCore.geometry.dispose(); webInk.geometry.dispose();
-webCore.geometry = waveGeo(.045); webInk.geometry = waveGeo(.064); // brin de laine, bien visible, cerclé d'encre
+webCore.geometry = waveGeo(.056); webInk.geometry = waveGeo(.078); // brin de laine, bien visible, cerclé d'encre
 // --- la laine : un brin torsadé d'une couleur tirée au hasard à chaque lancer, une pelote au bout ---
 const YARN_C = ['#ff4f8b', '#ffd23f', '#5ff6ff', '#9be564', '#ff8a3d', '#b48cff', '#ff5a5a', '#4fa8ff', '#ffffff'].map(c => new THREE.Color(c));
 let yarnI = 0;
-const yarnTex = (() => { // torsade : bandes en diagonale (le cylindre les enroule en hélice)
-  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
-  g.fillStyle = '#ffffff'; g.fillRect(0, 0, 64, 64); g.strokeStyle = '#a8a2b8'; g.lineWidth = 9;
-  for (let k = -64; k < 128; k += 21) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + 64, 64); g.stroke(); }
-  g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 3; for (let k = -64; k < 128; k += 21) { g.beginPath(); g.moveTo(k + 8, 0); g.lineTo(k + 72, 64); g.stroke(); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
-})();
-webCore.material.map = yarnTex; webCore.material.side = THREE.DoubleSide; webCore.material.needsUpdate = true;
+// le fil : trois brins torsadés, dont un plus clair, ombrés en aplats comme le reste ; le motif s'efface au loin pour ne pas scintiller
+const filU = { coul: { value: new THREE.Color(0xffffff) }, len: { value: 10 }, sol: { value: new V3(0, 1, 0) }, jour: { value: 1 } };
+const FIL_VS = 'attribute vec3 axe; uniform float len; varying vec3 vN, vA, vP; varying vec2 vT; void main(){ vN = normal; vA = axe; vT = vec2(uv.x, uv.y * len); vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
+const FIL_FS = 'uniform vec3 coul, sol; uniform float jour; varying vec3 vN, vA, vP; varying vec2 vT;';
+webCore.material = new THREE.ShaderMaterial({ uniforms: filU, side: THREE.DoubleSide, vertexShader: FIL_VS, fragmentShader: FIL_FS + `
+  void main(){
+    float t = vT.x * 3. + vT.y / .15, s = fract(t), x = 2. * s - 1., net = 1. - smoothstep(.2, .6, fwidth(t));
+    vec3 n = normalize(vN), c = normalize(cross(vA, n)); n = normalize(n + (c - vA * .5) * x * .95 * net);
+    float l = dot(n, sol) * .5 + .5 + n.y * .12, brin = mod(floor(t), 3.) < .5 ? 1. : 0.;
+    vec3 k = mix(coul, vec3(1.), .42 * brin * net);
+    vec3 o = k * mix(vec3(.6, .5, .76), vec3(1.), smoothstep(.36, .42, l)); o = mix(o, vec3(1.), .32 * smoothstep(.8, .86, l));
+    o *= 1. - .13 * net * step(.62, fract(vT.y * 26. - s * 2.2)) * (1. - smoothstep(.25, .6, fwidth(vT.y * 26.))); // fibres
+    o = mix(o, coul * vec3(.34, .24, .42), net * smoothstep(.78, .96, abs(x))); // creux entre deux brins
+    gl_FragColor = vec4(o * mix(.86, 1., jour), 1.);
+  }` });
+// duvet : de petites fibres qui dépassent du contour, visibles de près seulement
+const webFuzz = new THREE.Mesh(waveGeo(.115), new THREE.ShaderMaterial({ uniforms: filU, side: THREE.DoubleSide, vertexShader: FIL_VS, fragmentShader: FIL_FS + `
+  float h1(float a){ return fract(sin(a * 91.7) * 4375.5); }
+  void main(){
+    vec3 r = cameraPosition - vP; float d = length(r); vec3 a = normalize(vA), q = r / d; q = normalize(q - a * dot(q, a)); // vu de côté : 0 au bord du brin, 1 au bout du duvet
+    float e = dot(normalize(vN), q), b = (sqrt(max(0., 1. - e * e)) - .6) / .4; if (b < 0. || e < 0. || d > 14.) discard;
+    float y = vT.y * 38. + b * b * 2.2 * (h1(floor(vT.y * 5.)) - .5) + step(.5, vT.x) * 7.3, i = floor(y), f = fract(y) - .5, w = .1 * (1. - b) + .04;
+    if (h1(i) < .45 || b > .1 + .9 * h1(i + 3.) * h1(i + 5.) || abs(f + (h1(i + 9.) - .5) * .5 * (1. + b)) > w * mix(1., .5, smoothstep(5., 14., d))) discard;
+    gl_FragColor = vec4(mix(coul, vec3(1.), .25) * mix(.86, 1., jour), 1.);
+  }` }));
+web.add(webFuzz);
 // (la corde déformée a ses faces retournées : le contour d’encre se dessine donc côté « avant »)
 webInk.material.color.setHex(0x140a26); webInk.material.side = THREE.FrontSide; webInk.material.needsUpdate = true;
-// pelote : boule de laine enroulée (bandes croisées + deux tours de fil), lancée depuis la patte puis collée au point d'accroche
-const yarnBallTex = yarnTex.clone(); yarnBallTex.needsUpdate = true; yarnBallTex.repeat.set(3, 2);
+// pelote : des tours de fil enroulés par paquets dans tous les sens, en relief, lancée depuis la gueule puis collée au point d'accroche
+const PEL = { clair: .68, n: 11, w: .3, pas: .118, haut: .022, axes: [] }; // paquets, demi-largeur d'un paquet, écart entre deux tours, épaisseur (en rayons) ; clair : sa couleur, avant la lumière du soleil
+for (let i = 0, r = 5; i < PEL.n; i++) { const h = () => (r = r * 16807 % 2147483647) / 2147483647 * 2 - 1; h(); const n = new V3(h(), h(), h()).normalize(), u = new V3(n.y, -n.x, .3).cross(n).normalize(); PEL.axes.push({ n, u, v: new V3().crossVectors(n, u), o: i ? h() * .28 : 0, w: i ? PEL.w * (.75 + .25 * h()) : 9 }); }
+function pelPoint(d) { // le paquet du dessus à cet endroit, et ce qu'on y voit : { i, x : en travers des tours, f : le long, ombre }
+  let q = null; for (let i = 0; i < PEL.n; i++) { const a = PEL.axes[i], x = Math.asin(Math.max(-1, Math.min(1, d.dot(a.n)))) - a.o, e = Math.abs(x) - a.w; if (e < 0) q = { i, x, e, a, ombre: 1 }; else if (q && e < .07) q.ombre = Math.min(q.ombre, .55 + e * 5); }
+  q.f = Math.atan2(d.dot(q.a.u), d.dot(q.a.v)); return q;
+}
+const yarnBallTex = (() => {
+  const W = 1024, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), im = g.createImageData(W, H), d = new V3();
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const th = (y + .5) / H * Math.PI, ph = (x + .5) / W * Math.PI * 2; d.set(-Math.cos(ph) * Math.sin(th), Math.cos(th), Math.sin(ph) * Math.sin(th)); // (même sens que SphereGeometry)
+    const q = pelPoint(d), t = q.x / PEL.pas + 50, s = t - Math.floor(t), b = Math.abs(2 * s - 1), tors = ((q.f * 9 + s * 1.1) % 1 + 1) % 1;
+    let l = b > .84 ? .42 : b > .6 ? .78 : 1; if (b <= .84 && tors < .24) l *= .8; l *= q.ombre;
+    const k = (y * W + x) * 4; im.data[k] = 255 * Math.min(1, l * (.97 + .03 * l)); im.data[k + 1] = 255 * l * (.9 + .1 * l); im.data[k + 2] = 255 * Math.min(1, l * (1.08 - .08 * l)); im.data[k + 3] = 255;
+  }
+  g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; return t;
+})();
 const yarnBallM = new THREE.MeshToonMaterial({ color: 0xffffff, map: yarnBallTex, gradientMap: grad });
 const yarnBall = new THREE.Group();
-const ybCore = new THREE.Mesh(new THREE.SphereGeometry(.42, 14, 10), yarnBallM); yarnBall.add(ybCore);
-yarnBall.add(new THREE.Mesh(new THREE.SphereGeometry(.42, 14, 10), inkMat)).scale.setScalar(1.12);
-for (const [rx, rz] of [[.4, .3], [-.5, 1.1], [1.3, -.4]]) { const w = new THREE.Mesh(new THREE.TorusGeometry(.43, .045, 5, 20), yarnBallM); w.rotation.set(rx, 0, rz); yarnBall.add(w); }
+const pelGeo = new THREE.SphereGeometry(.42, 48, 32);
+{ const P = pelGeo.attributes.position, d = new V3(); for (let i = 0; i < P.count; i++) { d.fromBufferAttribute(P, i).normalize(); const q = pelPoint(d); d.multiplyScalar(.42 * (1 + PEL.haut * (q.i ? 1 + q.i % 3 : 0) * Math.min(1, -q.e / .05))); P.setXYZ(i, d.x, d.y, d.z); } }
+const ybCore = new THREE.Mesh(pelGeo, yarnBallM); yarnBall.add(ybCore);
+{ const o = new THREE.Mesh(pelGeo, inkMat); o.scale.setScalar(1.09); yarnBall.add(o); }
 yarnBall.visible = false; scene.add(yarnBall);
 let yarnBallK = 0;
 const starShape = (ro, ri) => { const s = new THREE.Shape(); for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, r = i % 2 ? ri : ro; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } return s; };
@@ -196,7 +230,7 @@ let splatFade = 0;
 function webShot(point, n) {
   webAge = 0; webSplatDone = false; ROPE1.reset = true;
   yarnI = (yarnI + 1 + Math.floor(Math.random() * (YARN_C.length - 1))) % YARN_C.length; // jamais deux fois la même couleur de suite
-  webCore.material.color.copy(YARN_C[yarnI]); yarnBallM.color.copy(YARN_C[yarnI]);
+  filU.coul.value.copy(YARN_C[yarnI]); yarnBallM.color.copy(YARN_C[yarnI]).multiplyScalar(PEL.clair);
   yarnBall.userData.to = point.clone().addScaledVector(n, .35); yarnBall.rotation.set(Math.random() * 6, Math.random() * 6, 0);
   splat.position.copy(point).addScaledVector(n, .06);
   splat.lookAt(point.clone().add(n)); splat.rotateZ(Math.random() * Math.PI);
@@ -205,10 +239,11 @@ function webShot(point, n) {
 // la laine est une vraie corde souple : une chaîne de points (intégration de Verlet) tenue à la main et au point
 // d'accroche. Elle a du poids (elle pend quand elle est molle), de l'inertie (elle fouette et traîne derrière
 // la main pendant le balancement) et se tend droite quand on tire dessus. Au départ, elle file en ondulant.
-const mkRope = (core, ink) => { const r = { P: [], O: [], reset: true, meshes: [core, ink] }; for (let i = 0; i <= WEB_SEG; i++) { r.P.push(new V3()); r.O.push(new V3()); } return r; };
-const ROPE1 = mkRope(webCore, webInk);
+const mkRope = (...meshes) => { const r = { P: [], O: [], reset: true, meshes }; for (let i = 0; i <= WEB_SEG; i++) { r.P.push(new V3()); r.O.push(new V3()); } return r; };
+const ROPE1 = mkRope(webCore, webInk, webFuzz);
+const filR = Array.from({ length: FIL_SEG + 1 }, () => ({ c: new V3(), a: new V3(), u: new V3(), w: new V3(), e: 1 }));
 const rT = new V3(), rU = new V3(), rW = new V3(), rD = new V3(), rTmp = new V3(), RUP = new V3(0, 1, 0), RSIDE = new V3(1, 0, 0);
-for (const m of [webCore, webInk]) { m.position.set(0, 0, 0); m.frustumCulled = false; }
+for (const m of ROPE1.meshes) { m.position.set(0, 0, 0); m.frustumCulled = false; }
 function webRope(hand, end, restL, dt, rope = ROPE1, taut = 0) {
   const ropeP = rope.P, ropeO = rope.O;
   const N = WEB_SEG, reach = Math.min(1, webAge / .1);
@@ -240,23 +275,30 @@ function webRope(hand, end, restL, dt, rope = ROPE1, taut = 0) {
   // ondulation du tir, qui s'amortit
   const A = (.55 * Math.exp(-webAge * 5)) * Math.min(1, dist / 12);
   rU.crossVectors(rD, Math.abs(rD.y) < dist * .95 ? RUP : RSIDE).normalize(); rW.crossVectors(rD, rU).normalize();
+  filU.len.value = Math.max(dist, .1); filU.jour.value = dayAmt; filU.sol.value.copy(dl.position).sub(dl.target.position).normalize();
+  // vibration à l'impact (corde pincée) et coup de fouet quand le fil se rétracte au lâcher
+  const pl = webAge > .1 ? (snapT > 0 ? .5 : .28) * Math.exp(-(webAge - .1) * 7) * Math.min(1, dist / 10) : 0;
+  for (let j = 0; j <= FIL_SEG; j++) { // les anneaux : centre, axes de la section, épaisseur
+    const q = filR[j], t = j / FIL_SEG, f = t * N, k = Math.min(N - 1, Math.floor(f)), h = f - k, a = ropeP[Math.max(0, k - 1)], b = ropeP[k], c = ropeP[k + 1], d = ropeP[Math.min(N, k + 2)], h2 = h * h, h3 = h2 * h;
+    const wa = (-h + 2 * h2 - h3) / 2, wb = (2 - 5 * h2 + 3 * h3) / 2, wc = (h + 4 * h2 - 3 * h3) / 2, wd = (h3 - h2) / 2, da = (-1 + 4 * h - 3 * h2) / 2, db = (-10 * h + 9 * h2) / 2, dc = (1 + 8 * h - 9 * h2) / 2, dd = (3 * h2 - 2 * h) / 2;
+    q.c.set(0, 0, 0).addScaledVector(a, wa).addScaledVector(b, wb).addScaledVector(c, wc).addScaledVector(d, wd);
+    q.a.set(0, 0, 0).addScaledVector(a, da).addScaledVector(b, db).addScaledVector(c, dc).addScaledVector(d, dd).normalize();
+    q.u.crossVectors(q.a, rW).normalize(); q.w.crossVectors(q.a, q.u);
+    const env = Math.sin(Math.PI * t), ox = A * env * Math.sin(t * 11 - webAge * 26) + pl * env * Math.sin(webAge * 70) * Math.sin(t * Math.PI * 2 + .6),
+      oz = A * .6 * env * Math.cos(t * 7 - webAge * 19) + pl * .5 * env * Math.cos(webAge * 55);
+    q.c.addScaledVector(q.u, ox).addScaledVector(q.w, oz);
+    // plus fine à la sortie de la gueule ; au loin elle s'épaissit pour rester lisible
+    q.e = (.72 + .28 * Math.min(1, t * dist / 1.6)) * Math.min(3.2, Math.max(1, q.c.distanceTo(camera.position) / 17));
+  }
   for (const m of rope.meshes) {
-    const pa = m.geometry.attributes.position, b = m.geometry.userData.base, arr = pa.array;
-    for (let i = 0; i < arr.length; i += 3) {
-      const t = b[i + 1] + .5, k = Math.round(t * N), c = ropeP[k];
-      // direction locale de la corde pour orienter l'anneau de la section
-      rT.subVectors(ropeP[Math.min(N, k + 1)], ropeP[Math.max(0, k - 1)]).normalize();
-      const u = rTmp.crossVectors(rT, rW).normalize(), w = rU.clone().crossVectors(rT, u);
-      // vibration à l'impact (corde pincée) et coup de fouet quand le fil se rétracte au lâcher
-      const pl = webAge > .1 ? (snapT > 0 ? .5 : .28) * Math.exp(-(webAge - .1) * 7) * Math.min(1, dist / 10) : 0;
-      const env = Math.sin(Math.PI * t), ox = A * env * Math.sin(t * 11 - webAge * 26) + pl * env * Math.sin(webAge * 70) * Math.sin(t * Math.PI * 2 + .6),
-        oz = A * .6 * env * Math.cos(t * 7 - webAge * 19) + pl * .5 * env * Math.cos(webAge * 55);
-      const sx = b[i] * (1.1 - .2 * t), sz = b[i + 2] * (1.1 - .2 * t); // un peu plus épaisse côté main
-      arr[i] = c.x + u.x * (sx + ox) + w.x * (sz + oz);
-      arr[i + 1] = c.y + u.y * (sx + ox) + w.y * (sz + oz);
-      arr[i + 2] = c.z + u.z * (sx + ox) + w.z * (sz + oz);
+    const G = m.geometry, pa = G.attributes.position, na = G.attributes.normal, aa = G.attributes.axe, b = G.userData.base, P = pa.array, n = na.array, ax = aa.array;
+    for (let i = 0; i < P.length; i += 3) {
+      const q = filR[Math.round((b[i + 1] + .5) * FIL_SEG)], x = b[i], z = b[i + 2], r = 1 / Math.hypot(x, z);
+      const X = q.u.x * x + q.w.x * z, Y1 = q.u.y * x + q.w.y * z, Z = q.u.z * x + q.w.z * z;
+      P[i] = q.c.x + X * q.e; P[i + 1] = q.c.y + Y1 * q.e; P[i + 2] = q.c.z + Z * q.e;
+      n[i] = X * r; n[i + 1] = Y1 * r; n[i + 2] = Z * r; ax[i] = q.a.x; ax[i + 1] = q.a.y; ax[i + 2] = q.a.z;
     }
-    pa.needsUpdate = true;
+    pa.needsUpdate = na.needsUpdate = aa.needsUpdate = true;
   }
 }
 function updateFx(dt) {
@@ -280,8 +322,6 @@ function updateFx(dt) {
     const sq = webAge > .1 && webAge < .25 ? 1 + .35 * Math.sin((webAge - .1) / .15 * Math.PI) : 1; // « pof » à l'impact
     yarnBall.scale.setScalar(yarnBallK * (k < 1 ? .6 + .4 * k : sq));
   } else if (yarnBall.visible) { yarnBallK = Math.max(0, yarnBallK - dt * 5); yarnBall.scale.setScalar(yarnBallK); if (yarnBallK <= 0) yarnBall.visible = false; }
-  // la torsade du brin garde le même pas quelle que soit la longueur
-  if (hold) yarnTex.repeat.set(1, Math.max(2, p.distanceTo(hold) / .45));
   if (splat.visible) {
     const sc = splat.scale.x; splat.scale.setScalar(sc + (1 - sc) * Math.min(1, dt * 18)); // petit « pop »
     if (!hold) splatFade -= dt * 2.5;

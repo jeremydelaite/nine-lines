@@ -23,6 +23,12 @@ const RUE_T = [], RUE_L = [], RUE_B = [], RUE_P = [];
     }
   }
 }
+// dans le parc : des lampadaires le long de l'allée ronde et des diagonales
+{
+  const pose = (x, z, nx, nz) => { if (x > PARK.x0 + 4 && x < PARK.x1 - 4 && z > PARK.z0 + 4 && z < PARK.z1 - 4 && !trees.some(t => Math.hypot(t.x - x, t.z - z) < 3)) RUE_L.push({ x, z, nx, nz, y: 0 }); };
+  for (let k = 0; k < 12; k++) { const a = (k + .5) / 12 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); pose(PARK.cx + c * 37.6, PARK.cz + s * 37.6, -c, -s); }
+  for (const [c, s] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) for (const [r, d] of [[46, 1], [64, -1], [82, 1]]) pose(PARK.cx + (c * r - s * d * 3.4) * Math.SQRT1_2, PARK.cz + (s * r + c * d * 3.4) * Math.SQRT1_2, s * d * Math.SQRT1_2, -c * d * Math.SQRT1_2);
+}
 // arbres : tronc fin, houppier en deux boules (plus naturel qu'une seule), petit carré de terre au pied
 const rueTrunk = inst(new THREE.CylinderGeometry(.18, .26, 1, 6), toon(0x5e4232), RUE_T.length, 1.3);
 const rueLeaf = inst(new THREE.IcosahedronGeometry(1, 1), toon(0xffffff), RUE_T.length * 2, 1.08);
@@ -40,16 +46,15 @@ const rueLampM = new THREE.MeshBasicMaterial({ color: 0x8a8478 });
 const ruePole = inst(new THREE.CylinderGeometry(.09, .13, 1, 6), toon(0x2a2a3a), RUE_L.length, 1.4);
 const rueArm = inst(new THREE.BoxGeometry(.1, .1, 1.6), toon(0x2a2a3a), RUE_L.length, 1.4);
 const rueHead = inst(new THREE.BoxGeometry(.5, .18, .8), rueLampM, RUE_L.length, 1.25);
-const rueGlow = inst(new THREE.CircleGeometry(3.2, 20), new THREE.MeshBasicMaterial({ color: 0xffc060, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3 }), RUE_L.length, 0);
-const RUE_LH = 7.5, qFlat = new THREE.Quaternion().setFromAxisAngle(new V3(1, 0, 0), -Math.PI / 2);
+const RUE_LH = 7.5;
 RUE_L.forEach((l, i) => {
   const yw = Math.atan2(l.nx, l.nz); QT.setFromAxisAngle(Y, yw);
-  ruePole.set(i, PO.set(l.x, CURB + RUE_LH / 2, l.z), Q0, SC.set(1, RUE_LH, 1));
-  rueArm.set(i, PO.set(l.x + l.nx * .75, CURB + RUE_LH - .1, l.z + l.nz * .75), QT, SC.set(1, 1, 1));
-  rueHead.set(i, PO.set(l.x + l.nx * 1.45, CURB + RUE_LH - .25, l.z + l.nz * 1.45), QT, SC.set(1, 1, 1));
-  rueGlow.set(i, PO.set(l.x + l.nx * 1.8, CURB + .05, l.z + l.nz * 1.8), qFlat, SC.set(1, 1, 1)); // flaque de lumière au sol
+  const y0 = l.y ?? CURB;
+  ruePole.set(i, PO.set(l.x, y0 + RUE_LH / 2, l.z), Q0, SC.set(1, RUE_LH, 1));
+  rueArm.set(i, PO.set(l.x + l.nx * .75, y0 + RUE_LH - .1, l.z + l.nz * .75), QT, SC.set(1, 1, 1));
+  rueHead.set(i, PO.set(l.x + l.nx * 1.45, y0 + RUE_LH - .25, l.z + l.nz * 1.45), QT, SC.set(1, 1, 1));
 });
-ruePole.done(); rueArm.done(); rueHead.done(); rueGlow.done();
+ruePole.done(); rueArm.done(); rueHead.done();
 // bancs (assise + dossier, tournés vers la rue) et jardinières fleuries
 const rueSeat = inst(new THREE.BoxGeometry(2.2, .12, .55), toon(0x9a6a40), RUE_B.length, 1.2);
 const rueBack = inst(new THREE.BoxGeometry(2.2, .5, .1), toon(0x9a6a40), RUE_B.length, 1.2);
@@ -71,10 +76,9 @@ RUE_P.forEach((q, i) => {
 });
 ruePot.done(); rueBush.done(); rueFlow.done();
 for (const I of [rueTrunk, rueLeaf, ruePole, rueArm, rueSeat, rueBack, ruePot, rueBush]) { I.m.castShadow = true; I.m.receiveShadow = true; }
-// la nuit : lanternes allumées et flaques de lumière
+// la nuit : lanternes allumées (la lumière qu'elles donnent : 13i2)
 const RUE_OFF = new THREE.Color(0x8a8478), RUE_ON = new THREE.Color(0xffe09a);
 function updateRues() {
-  const k = Math.min(1, Math.max(0, (nightAmt - .25) / .4));
+  const k = eclK();
   rueLampM.color.copy(RUE_OFF).lerp(RUE_ON, k);
-  rueGlow.m.material.opacity = .32 * k; rueGlow.m.visible = k > .02;
 }

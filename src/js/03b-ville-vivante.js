@@ -307,6 +307,8 @@ function updatePeds(dt) {
     const ev = pd.ev || 0; pedAt(pd, PO, ev);
     // le héros passe au-dessus (ou file à toute allure) : on s'arrête, on lève la tête et on le montre du doigt
     const dx = p.x - PO.x, dz = p.z - PO.z, dy = p.y - 2, dh = Math.hypot(dx, dz);
+    // hors de l'image et loin du chat : il continue son chemin, sans pose ni dessin
+    if (pd.hors = dh > 65 && !pd.fallT && horsVue(PO.x, 1.5, PO.z, 3)) { pd.u += pd.sp * dt; pd.x = PO.x; pd.z = PO.z; pd.cap = undefined; pd.watch = pd.photoT = pd.dk = 0; return; }
     const near = p.y < 4 && dh < 14 && hsCat > 14; // le chat file tout près : il presse le pas
     const see = mode === 'play' && !pd.fallT && dh < 60 && (p.y > 7 || Math.hypot(v.x, v.z) > 30) && Math.hypot(dh, dy) > 4;
     pd.watch = (pd.watch || 0) + ((see ? 1 : 0) - (pd.watch || 0)) * Math.min(1, dt * (see ? 4 : 1.5));
@@ -502,10 +504,10 @@ const KEYS = [ // [moment du cycle, heure affichée par l'horloge, ambiance]
   [0, 18, 'dusk'], [.1, 21, 'night'], [.4, 28, 'night'], [.52, 30.5, 'dawn'], [.62, 33, 'day'], [.88, 41, 'day'], [1, 42, 'dusk'],
 ];
 const LOOK = {
-  dusk: { hs: '#a89cff', hg: '#4a2050', top: '#1d1450', fog: '#b0559a', sun: [-.55, .32, -.75], sunCol: '#ffe099', glow: '#ff8c4d', lum: 1, night: .35, stars: 1, hemi: .85, dl: 1.5, dlc: '#ffc9a0' },
-  night: { hs: '#6a5cff', hg: '#1c1236', top: '#05031a', fog: '#2b1d55', sun: [.35, .55, .55], sunCol: '#e6ecff', glow: '#4a5cff', lum: .58, night: 1, stars: 1.4, hemi: .42, dl: .45, dlc: '#9db0ff' },
-  dawn: { hs: '#ffc2b8', hg: '#4e2f4a', top: '#2e3c8c', fog: '#f09a7c', sun: [.55, .2, .75], sunCol: '#fff0b0', glow: '#ff9a6a', lum: .92, night: .45, stars: .25, hemi: .8, dl: 1.3, dlc: '#ffd2b0' },
-  day: { hs: '#d8e6ff', hg: '#6f6478', top: '#3c78d8', fog: '#b9d4f2', sun: [.4, .62, .55], sunCol: '#fffbe8', glow: '#ffe8b0', lum: 1.22, night: 0, stars: 0, hemi: 1.1, dl: 1.8, dlc: '#fff1dc' },
+  dusk: { hs: '#a89cff', hg: '#6a3a70', top: '#1d1450', fog: '#b0559a', sun: [-.55, .32, -.75], sunCol: '#ffe099', glow: '#ff8c4d', lum: 1, night: .35, stars: 1, hemi: 1, dl: 1.5, dlc: '#ffc9a0' },
+  night: { hs: '#7f78ff', hg: '#3c3268', top: '#05031a', fog: '#2b1d55', sun: [.35, .55, .55], sunCol: '#e6ecff', glow: '#4a5cff', lum: .68, night: 1, stars: 1.4, hemi: .78, dl: .5, dlc: '#9db0ff' },
+  dawn: { hs: '#ffc2b8', hg: '#6e4a66', top: '#2e3c8c', fog: '#f09a7c', sun: [.55, .2, .75], sunCol: '#fff0b0', glow: '#ff9a6a', lum: .92, night: .45, stars: .25, hemi: .95, dl: 1.3, dlc: '#ffd2b0' },
+  day: { hs: '#d8e6ff', hg: '#9088a0', top: '#3c78d8', fog: '#b9d4f2', sun: [.4, .62, .55], sunCol: '#fffbe8', glow: '#ffe8b0', lum: 1.22, night: 0, stars: 0, hemi: 1.1, dl: 1.8, dlc: '#fff1dc' },
 };
 for (const k in LOOK) { const L = LOOK[k]; for (const c of ['top', 'fog', 'sunCol', 'glow', 'dlc']) L[c] = new THREE.Color(L[c]); L.sun = new V3(...L.sun).normalize(); }
 let dayPh = HEURES[settings.heure], dayAmt = 1, nightAmt = 0, clockH = 9.5; // la partie commence à l'heure choisie dans les options
@@ -537,7 +539,12 @@ function updateDayNight(dt) {
 const NIGHT_HAZE = new THREE.Color('#5a46a0');
 
 // ===== mise à jour de tout le décor animé, à chaque image =====
+// ce que voit la caméra : sert à ne pas animer ni dessiner les passants et véhicules hors de l'image. La marge laisse entrer leurs ombres
+const VUE = { f: new THREE.Frustum(), m: new THREE.Matrix4(), s: new THREE.Sphere() };
+function vueMaj() { camera.updateMatrixWorld(); VUE.f.setFromProjectionMatrix(VUE.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }
+function horsVue(x, y, z, r) { const c = camera.position, d = Math.hypot(x - c.x, y - c.y, z - c.z); VUE.s.center.set(x, y, z); VUE.s.radius = d < 160 ? r + 14 : r; return d > 20 && !VUE.f.intersectsSphere(VUE.s); }
 function updateCity(dt) {
+  vueMaj();
   updateDayNight(dt);
   signMat.uniforms.time.value = T;
   statue.rotation.y += dt * .25;

@@ -120,7 +120,7 @@ mat4 peauM(){ return osM(osI.x) * osP.x + osM(osI.y) * osP.y + osM(osI.z) * osP.
     M.lots.push(L);
   }
   M.debut = () => { M.sur = 0; for (const L of M.lots) L.n = 0; };
-  M.fin = () => { for (const L of M.lots) { L.m.count = L.o.count = L.n; for (const a of [L.m.instanceMatrix, L.rang, L.veste, L.peau]) a.needsUpdate = true; } texOs.needsUpdate = true; };
+  M.fin = () => { for (const L of M.lots) { L.m.count = L.o.count = L.n; L.m.visible = L.o.visible = L.n > 0; for (const a of [L.m.instanceMatrix, L.rang, L.veste, L.peau]) a.needsUpdate = true; } texOs.needsUpdate = true; };
   M.place = (mat, dist, lig, veste, pe) => {
     let L = M.lots[dist < PASSANT.pres ? 0 : 1]; if (L.n >= L.max) L = M.lots[1];
     const i = L.n++; L.m.setMatrixAt(i, mat); L.rang.setX(i, lig); L.veste.setXYZ(i, veste.r, veste.g, veste.b); L.peau.setXYZ(i, pe.r, pe.g, pe.b);
@@ -192,6 +192,7 @@ function habitantsToits(dt) {
     else { but = Math.atan2(ex, ez); marche = Math.abs(Math.atan2(Math.sin(but - f.yaw), Math.cos(but - f.yaw))) < .5 ? 1 : 0; }
     f.go += (marche - f.go) * Math.min(1, dt * 7); if (marche) { const k = Math.min(l, TOIT.vite * f.go * dt) / l; f.px += ex * k; f.pz += ez * k; }
     f.yaw += Math.atan2(Math.sin(but - f.yaw), Math.cos(but - f.yaw)) * Math.min(1, dt * (vu ? 5 : 3.5));
+    if (f.hors = horsVue(f.px, f.y + 1.5, f.pz, 3)) { f.saut = 0; continue; }
     f.saut = f.dk > .3 ? Math.abs(Math.sin(T * 7 + f.ph)) * .32 * f.dk : 0;
     QT.setFromAxisAngle(Y, f.yaw); PO.set(f.px, f.y + .01 + f.saut, f.pz);
     passantPose(f, M, dt, { go: f.go, wk: f.wk, pk: 0, dk: f.dk, course: 0, vite: 1, lie: 0, dx, dy, dz, dist, fixe: true });

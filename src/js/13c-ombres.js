@@ -73,7 +73,7 @@ float ombreSoleil() {
 }
 
 // qui projette, qui reçoit
-const noShadow = new Set([sky, water, ground, farBM, streakMesh, shock, shock2, splat, yarnBall, pedFlash.m, web, webCore, webInk]);
+const noShadow = new Set([sky, water, ground, farBM, streakMesh, shock, shock2, splat, yarnBall, pedFlash.m, web, ...ROPE1.meshes]);
 ghosts.forEach(g => g.c.traverse(o => noShadow.add(o)));
 scene.traverse(o => {
   if (!(o.isMesh || o.isInstancedMesh) || noShadow.has(o)) return;

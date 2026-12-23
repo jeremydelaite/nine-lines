@@ -127,7 +127,7 @@ Les fichiers de `src/js/` sont assemblés dans l'ordre de leur numéro et partag
 | `08` – `09b` | sons et musique, composée en direct par le jeu |
 | `10` | physique et mouvements |
 | `11`, `12` | interface, clavier et souris |
-| `13` – `13j` | sensations, vitesse, ombres, vie de la ville, métro, chantier, bateaux, feuilles |
+| `13` – `13k` | sensations, vitesse, ombres, vie de la ville, métro, chantier, bateaux, rues, éclairage de nuit, feuilles, tri de ce qui est visible |
 | `14` | boucle du jeu et caméra |
 | `15` – `16` | tutoriel, accueil, banc d'essai, succès, skins (`15e`), démarrage |
 | `outils/` | construction du jeu, conversion du chat et des sons |

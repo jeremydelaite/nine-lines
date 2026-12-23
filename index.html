@@ -337,6 +337,32 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
  gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,1.-exp(-fx*fx*3.5));
 #endif`;
 
+// ---------- éclairage de la ville ----------
+// La lumière des lampadaires, vitrines, écrans et phares est peinte dans deux images vues du ciel (13i2-lumieres.js) : une fixe pour
+// toute la ville, une petite autour du chat pour les phares. Chaque surface y lit combien de lumière elle reçoit, et de quel côté.
+// Quel que soit le nombre de lampes, le coût est le même.
+const ECL = { eclV: { value: null }, eclD: { value: null }, eclP: { value: new THREE.Vector2(1e-4, 0) }, eclZ: { value: new V3(0, 0, .01) } }; // eclP : 1 / côté de l'image fixe, force ; eclZ : centre et 1 / côté de l'autre
+const ECLF = `uniform sampler2D eclV, eclD; uniform vec2 eclP; uniform vec3 eclZ;
+vec3 eclA(vec2 q, float hv, float hd){ vec2 u=(q-eclZ.xy)*eclZ.z; vec2 b=step(abs(u),vec2(.49));
+ vec3 a=texture2D(eclV,q*eclP.x+.5).rgb*2.*hv+texture2D(eclD,u+.5).rgb*2.*hd*b.x*b.y; return a*1.2/(1.+.45*a); }
+vec3 eclaire(vec3 w, vec3 n){ if(eclP.y<.01||w.y>16.) return vec3(0.);
+ float hv=1.-smoothstep(5.,16.,w.y), hd=1.-smoothstep(1.2,5.,w.y); vec2 q=w.xz+n.xz*1.2; vec3 a=eclA(q,hv,hd);
+ if(n.y>.95) return a*eclP.y;
+ float l=dot(a,vec3(.4)); vec2 g=vec2(dot(eclA(q+vec2(2.,0.),hv,hd),vec3(.4))-l,dot(eclA(q+vec2(0.,2.),hv,hd),vec3(.4))-l)/(l+.04);
+ float t=dot(n,normalize(vec3(g.x*1.6,.5,g.y*1.6))); // d'où vient la lumière : d'en haut, et du côté le plus clair
+ return a*eclP.y*(.5+.3*smoothstep(-.1,.02,t)+.4*smoothstep(.5,.6,t)); }
+`;
+// tous les matériaux cartoon la reçoivent, y compris ceux qui ont leur propre retouche du shader
+THREE.ShaderChunk.gradientmap_pars_fragment += '\n' + ECLF;
+THREE.ShaderChunk.output_fragment = `#ifdef TOON
+{ mat3 vI = mat3(viewMatrix); outgoingLight += (diffuseColor.rgb * 1.35 + .04) * eclaire(cameraPosition - vViewPosition * vI, normalize(normal * vI)); }
+#endif
+` + THREE.ShaderChunk.output_fragment;
+Object.defineProperty(THREE.MeshToonMaterial.prototype, 'onBeforeCompile', {
+  get() { return this._retouche || (s => { Object.assign(s.uniforms, ECL); }); },
+  set(f) { const g = (s, r) => { f.call(this, s, r); Object.assign(s.uniforms, ECL); }; g.toString = () => f.toString(); this._retouche = g; },
+});
+
 // ---------- seeded random ----------
 let seed = 7;
 const rnd = () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -446,7 +472,7 @@ void main(){ vT=btype; vBC=instanceMatrix[3].xz; vec4 w=modelMatrix*instanceMatr
 const BF = `uniform vec3 sunDir, sunC, skyC; uniform vec3 fogCol; uniform float fogNear, fogFar, lum, night;
 varying vec3 vN; varying vec3 vW; varying vec3 vC; varying float vF; varying vec2 vHb; varying float vT; varying vec2 vBC;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
-${FOGF}
+${FOGF}${ECLF}
 void main(){ vec3 n=normalize(vN); float l=dot(n,sunDir);
  // aplats BD : trois tons nets, teintés chaud côté soleil et froid (couleur du ciel) côté ombre
  float band=l>.45?1.18:(l>-.05?.86:.62);
@@ -532,6 +558,7 @@ void main(){ vec3 n=normalize(vN); float l=dot(n,sunDir);
   }
   }
  } else if(n.y>.5){ c=vC*lum*mix(.62,.8,max(sunDir.y,0.))*warm; }
+ c+=(vC*.5+.08)*eclaire(vW,n)*(1.-min(1.,max(c.r,max(c.g,c.b))));
  gl_FragColor=vec4(fogMix(c,fogCol,fogNear,fogFar,vF,vW),1.); }`;
 // contour d'encre : une boîte un peu plus grande (t en tout), vue de l'intérieur. À moins de 22 m de la caméra il s'amincit avec la
 // distance : sinon, de près, il se voyait comme une planche noire détachée du mur, et en rasant une façade on en voyait l'envers
@@ -543,7 +570,7 @@ const OV = `varying float vF; varying vec3 vW; void main(){ mat4 m=modelMatrix*i
 const OF = `uniform vec3 ink; uniform vec3 fogCol; uniform float fogNear, fogFar; varying float vF; varying vec3 vW;
 ${FOGF}
 void main(){ gl_FragColor=vec4(fogMix(ink,fogCol,fogNear,fogFar,vF,vW),1.); }`;
-const fogU = { fogCol: { value: FOG }, fogNear: { value: FN }, fogFar: { value: FF }, lum: lumU, night: nightU, fogSun: { value: SUN }, fogGlow: { value: GLOW } };
+const fogU = { fogCol: { value: FOG }, fogNear: { value: FN }, fogFar: { value: FF }, lum: lumU, night: nightU, ...ECL, fogSun: { value: SUN }, fogGlow: { value: GLOW } };
 const box = new THREE.BoxGeometry(1, 1, 1);
 const inkU = { value: new THREE.Color('#140a26') };
 // pose une liste de boîtes {pos, size, q, c} en deux InstancedMesh : remplissage + contour noir
@@ -762,7 +789,7 @@ const groundMatOf = slab => new THREE.ShaderMaterial({
   uniforms: { ...fogU },
   vertexShader: `varying vec3 vW; varying float vF; varying float vNy; void main(){ vec4 w=modelMatrix*${slab ? 'instanceMatrix*' : ''}vec4(position,1.); vW=w.xyz; vNy=normal.y; vec4 mv=viewMatrix*w; vF=-mv.z; gl_Position=projectionMatrix*mv; }`,
   fragmentShader: `uniform vec3 fogCol; uniform float fogNear, fogFar, lum, night; varying vec3 vW; varying float vF; varying float vNy;
-  ${FOGF}
+  ${FOGF}${ECLF}
   void main(){ float P=${P}.,S=${BS}.; vec2 q=mod(vW.xz+S*.5,P); bool bx=q.x<S, bz=q.y<S; vec3 c;
    if(bx&&bz){ c=vec3(.36,.28,.5); if(q.x<1.2||q.x>S-1.2||q.y<1.2||q.y>S-1.2) c=vec3(.12,.08,.2); }
    else { c=vec3(.17,.13,.27); vec2 r=q-S-${RD / 2}.;
@@ -786,7 +813,7 @@ const groundMatOf = slab => new THREE.ShaderMaterial({
    if(e>${EDGE.toFixed(1)}){ c=vec3(.42,.32,.55); vec2 t=fract(vW.xz/3.); if(t.x<.06||t.y<.06) c*=.85; }
    if(e>${(ISL - 1.6).toFixed(1)}) c=vec3(.12,.08,.2);
    if(e>${(ISL - 1).toFixed(1)}) c=vec3(1.,.82,.3);
-   c*=lum;
+   vec3 k=mix(c,vec3(dot(c,vec3(.33))),.6); c=c*lum+(k*(1.15-.8*k)+.06)*eclaire(vW,vec3(0.,1.,0.));
    gl_FragColor=vec4(fogMix(c,fogCol,fogNear,fogFar,vF,vW),1.); }`
 });
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(ISL * 2, ISL * 2), groundMatOf(false));
@@ -1408,6 +1435,8 @@ function updatePeds(dt) {
     const ev = pd.ev || 0; pedAt(pd, PO, ev);
     // le héros passe au-dessus (ou file à toute allure) : on s'arrête, on lève la tête et on le montre du doigt
     const dx = p.x - PO.x, dz = p.z - PO.z, dy = p.y - 2, dh = Math.hypot(dx, dz);
+    // hors de l'image et loin du chat : il continue son chemin, sans pose ni dessin
+    if (pd.hors = dh > 65 && !pd.fallT && horsVue(PO.x, 1.5, PO.z, 3)) { pd.u += pd.sp * dt; pd.x = PO.x; pd.z = PO.z; pd.cap = undefined; pd.watch = pd.photoT = pd.dk = 0; return; }
     const near = p.y < 4 && dh < 14 && hsCat > 14; // le chat file tout près : il presse le pas
     const see = mode === 'play' && !pd.fallT && dh < 60 && (p.y > 7 || Math.hypot(v.x, v.z) > 30) && Math.hypot(dh, dy) > 4;
     pd.watch = (pd.watch || 0) + ((see ? 1 : 0) - (pd.watch || 0)) * Math.min(1, dt * (see ? 4 : 1.5));
@@ -1603,10 +1632,10 @@ const KEYS = [ // [moment du cycle, heure affichée par l'horloge, ambiance]
   [0, 18, 'dusk'], [.1, 21, 'night'], [.4, 28, 'night'], [.52, 30.5, 'dawn'], [.62, 33, 'day'], [.88, 41, 'day'], [1, 42, 'dusk'],
 ];
 const LOOK = {
-  dusk: { hs: '#a89cff', hg: '#4a2050', top: '#1d1450', fog: '#b0559a', sun: [-.55, .32, -.75], sunCol: '#ffe099', glow: '#ff8c4d', lum: 1, night: .35, stars: 1, hemi: .85, dl: 1.5, dlc: '#ffc9a0' },
-  night: { hs: '#6a5cff', hg: '#1c1236', top: '#05031a', fog: '#2b1d55', sun: [.35, .55, .55], sunCol: '#e6ecff', glow: '#4a5cff', lum: .58, night: 1, stars: 1.4, hemi: .42, dl: .45, dlc: '#9db0ff' },
-  dawn: { hs: '#ffc2b8', hg: '#4e2f4a', top: '#2e3c8c', fog: '#f09a7c', sun: [.55, .2, .75], sunCol: '#fff0b0', glow: '#ff9a6a', lum: .92, night: .45, stars: .25, hemi: .8, dl: 1.3, dlc: '#ffd2b0' },
-  day: { hs: '#d8e6ff', hg: '#6f6478', top: '#3c78d8', fog: '#b9d4f2', sun: [.4, .62, .55], sunCol: '#fffbe8', glow: '#ffe8b0', lum: 1.22, night: 0, stars: 0, hemi: 1.1, dl: 1.8, dlc: '#fff1dc' },
+  dusk: { hs: '#a89cff', hg: '#6a3a70', top: '#1d1450', fog: '#b0559a', sun: [-.55, .32, -.75], sunCol: '#ffe099', glow: '#ff8c4d', lum: 1, night: .35, stars: 1, hemi: 1, dl: 1.5, dlc: '#ffc9a0' },
+  night: { hs: '#7f78ff', hg: '#3c3268', top: '#05031a', fog: '#2b1d55', sun: [.35, .55, .55], sunCol: '#e6ecff', glow: '#4a5cff', lum: .68, night: 1, stars: 1.4, hemi: .78, dl: .5, dlc: '#9db0ff' },
+  dawn: { hs: '#ffc2b8', hg: '#6e4a66', top: '#2e3c8c', fog: '#f09a7c', sun: [.55, .2, .75], sunCol: '#fff0b0', glow: '#ff9a6a', lum: .92, night: .45, stars: .25, hemi: .95, dl: 1.3, dlc: '#ffd2b0' },
+  day: { hs: '#d8e6ff', hg: '#9088a0', top: '#3c78d8', fog: '#b9d4f2', sun: [.4, .62, .55], sunCol: '#fffbe8', glow: '#ffe8b0', lum: 1.22, night: 0, stars: 0, hemi: 1.1, dl: 1.8, dlc: '#fff1dc' },
 };
 for (const k in LOOK) { const L = LOOK[k]; for (const c of ['top', 'fog', 'sunCol', 'glow', 'dlc']) L[c] = new THREE.Color(L[c]); L.sun = new V3(...L.sun).normalize(); }
 let dayPh = HEURES[settings.heure], dayAmt = 1, nightAmt = 0, clockH = 9.5; // la partie commence à l'heure choisie dans les options
@@ -1638,7 +1667,12 @@ function updateDayNight(dt) {
 const NIGHT_HAZE = new THREE.Color('#5a46a0');
 
 // ===== mise à jour de tout le décor animé, à chaque image =====
+// ce que voit la caméra : sert à ne pas animer ni dessiner les passants et véhicules hors de l'image. La marge laisse entrer leurs ombres
+const VUE = { f: new THREE.Frustum(), m: new THREE.Matrix4(), s: new THREE.Sphere() };
+function vueMaj() { camera.updateMatrixWorld(); VUE.f.setFromProjectionMatrix(VUE.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }
+function horsVue(x, y, z, r) { const c = camera.position, d = Math.hypot(x - c.x, y - c.y, z - c.z); VUE.s.center.set(x, y, z); VUE.s.radius = d < 160 ? r + 14 : r; return d > 20 && !VUE.f.intersectsSphere(VUE.s); }
 function updateCity(dt) {
+  vueMaj();
   updateDayNight(dt);
   signMat.uniforms.time.value = T;
   statue.rotation.y += dt * .25;
@@ -3337,7 +3371,7 @@ mat4 peauM(){ return osM(osI.x) * osP.x + osM(osI.y) * osP.y + osM(osI.z) * osP.
     M.lots.push(L);
   }
   M.debut = () => { M.sur = 0; for (const L of M.lots) L.n = 0; };
-  M.fin = () => { for (const L of M.lots) { L.m.count = L.o.count = L.n; for (const a of [L.m.instanceMatrix, L.rang, L.veste, L.peau]) a.needsUpdate = true; } texOs.needsUpdate = true; };
+  M.fin = () => { for (const L of M.lots) { L.m.count = L.o.count = L.n; L.m.visible = L.o.visible = L.n > 0; for (const a of [L.m.instanceMatrix, L.rang, L.veste, L.peau]) a.needsUpdate = true; } texOs.needsUpdate = true; };
   M.place = (mat, dist, lig, veste, pe) => {
     let L = M.lots[dist < PASSANT.pres ? 0 : 1]; if (L.n >= L.max) L = M.lots[1];
     const i = L.n++; L.m.setMatrixAt(i, mat); L.rang.setX(i, lig); L.veste.setXYZ(i, veste.r, veste.g, veste.b); L.peau.setXYZ(i, pe.r, pe.g, pe.b);
@@ -3409,6 +3443,7 @@ function habitantsToits(dt) {
     else { but = Math.atan2(ex, ez); marche = Math.abs(Math.atan2(Math.sin(but - f.yaw), Math.cos(but - f.yaw))) < .5 ? 1 : 0; }
     f.go += (marche - f.go) * Math.min(1, dt * 7); if (marche) { const k = Math.min(l, TOIT.vite * f.go * dt) / l; f.px += ex * k; f.pz += ez * k; }
     f.yaw += Math.atan2(Math.sin(but - f.yaw), Math.cos(but - f.yaw)) * Math.min(1, dt * (vu ? 5 : 3.5));
+    if (f.hors = horsVue(f.px, f.y + 1.5, f.pz, 3)) { f.saut = 0; continue; }
     f.saut = f.dk > .3 ? Math.abs(Math.sin(T * 7 + f.ph)) * .32 * f.dk : 0;
     QT.setFromAxisAngle(Y, f.yaw); PO.set(f.px, f.y + .01 + f.saut, f.pz);
     passantPose(f, M, dt, { go: f.go, wk: f.wk, pk: 0, dk: f.dk, course: 0, vite: 1, lie: 0, dx, dy, dz, dist, fixe: true });
@@ -3448,7 +3483,7 @@ function objet3D(nom, nb, plie, encre, { couleur = 0x76767e, poil = '' } = {}) {
   return {
     lots, debut() { for (const L of lots) L.n = 0; },
     place(mat, pres, A, Bp, c) { const L = lots[pres ? 0 : 1], i = L.n++; L.m.setMatrixAt(i, mat); L.m.setColorAt(i, c); L.pA.setXYZW(i, A[0], A[1], A[2], A[3]); L.pB.setXYZW(i, Bp[0], Bp[1], Bp[2], Bp[3]); },
-    fin() { for (const L of lots) { L.m.count = L.o.count = L.n; if (L.n || L.av) for (const a of [L.m.instanceMatrix, L.m.instanceColor, L.pA, L.pB]) a.needsUpdate = true; L.av = L.n; } },
+    fin() { for (const L of lots) { L.m.count = L.o.count = L.n; L.m.visible = L.o.visible = L.n > 0; if (L.n || L.av) for (const a of [L.m.instanceMatrix, L.m.instanceColor, L.pA, L.pB]) a.needsUpdate = true; L.av = L.n; } },
   };
 }
 // posé : pA = corps penché, tête penchée, tête tournée, tête avancée ; pB = pattes (balancement et levée, gauche puis droite)
@@ -3692,7 +3727,7 @@ function vehicule3D(nom, nb, ombre) {
   return {
     debut() { for (const L of lots) L.n = 0; },
     place(mat, pres, c, frein) { const L = lots[pres ? 0 : 1], i = L.n++; L.m.setMatrixAt(i, mat); L.m.setColorAt(i, c); L.frein.setX(i, frein); },
-    fin() { for (const L of lots) { L.m.count = L.o.count = L.n; for (const a of [L.m.instanceMatrix, L.m.instanceColor, L.frein]) a.needsUpdate = true; } },
+    fin() { for (const L of lots) { L.m.count = L.o.count = L.n; L.m.visible = L.o.visible = L.n > 0; if (L.n) for (const a of [L.m.instanceMatrix, L.m.instanceColor, L.frein]) a.needsUpdate = true; } },
   };
 }
 VEHI.nuit = { value: 0 };
@@ -3706,6 +3741,7 @@ function vehiculePose(cr, base, q, dt) { // base : au sol, au milieu ; q : sa di
   const { m, r, p: w, q: qr, s, sr, blanc, z } = VEHI_T, C = TRAINS[cr.modele], cp = camera.position, pres = Math.hypot(base.x - cp.x, base.y - cp.y, base.z - cp.z) < VEHI.pres, cur = cr.cur ?? cr.sp;
   // il plonge un peu du nez au freinage, se cabre un peu au démarrage ; les feux rouges s'allument quand il freine ou attend
   if (dt > 0) { const a = Math.max(-16, Math.min(8, (cur - (cr.vAv ?? cur)) / dt)); cr.vAv = cur; cr.acc = (cr.acc || 0) + (a - (cr.acc || 0)) * Math.min(1, dt * 6); cr.fr = (cr.fr || 0) + ((a < -1.5 || cur < .5 ? 1 : 0) - (cr.fr || 0)) * Math.min(1, dt * 12); }
+  if (horsVue(base.x, 1.5, base.z, 8)) return;
   qr.copy(q).multiply(QL.setFromAxisAngle(XAX, -(cr.acc || 0) * (cr.kind === 'bus' || cr.kind === 'truck' ? .0012 : .0028)));
   VEHI_M[cr.modele].place(m.compose(base, qr, s), pres, cr.c, cr.fr || 0);
   const rot = cr.s * cr.d / C.r; m.compose(base, q, s); sr.set(C.l * C.r, C.r, C.r);
@@ -3722,6 +3758,7 @@ function veloPose(cr, base, q, dt) {
   const a = cr.arret || 0, ph = (cr.tour || 0) * 6.283;
   qr.copy(q).multiply(VELO_T.q.setFromAxisAngle(VELO_T.z, VELO.penche * a + Math.sin(ph) * .025 * (1 - a)));
   (cr.mat || (cr.mat = new THREE.Matrix4())).compose(base, qr, s); cr.distV = dist;
+  if (horsVue(base.x, 1.5, base.z, 3)) { cr.distV = 1e9; return; }
   VEHI_M.velo.place(cr.mat, pres, cr.c, 0);
   const rot = cr.s * cr.d / C.r; for (const zz of C.z) VEHI_M.roueVelo.place(r.compose(w.set(0, C.r, zz), qr.setFromAxisAngle(XAX, rot), VEHI_T.sr.setScalar(C.r)).premultiply(cr.mat), pres, blanc, 0);
   VEHI_M.pedalier.place(r.compose(w.set(0, ...VELO.ped), qr.setFromAxisAngle(XAX, ph), s).premultiply(cr.mat), pres, blanc, 0);
@@ -5574,34 +5611,68 @@ function emitFx(dt) {
 
 // --- laine : elle part de la main en une fraction de seconde, ondule puis se tend ; une étoile de laine marque l'impact ---
 let webAge = 9, webSplatDone = true, snapT = 0; // snapT : le fil revient en claquant vers la pelote après le lâcher
-const WEB_SEG = 24;
+const WEB_SEG = 24, FIL_SEG = 60; // points de la corde simulée ; anneaux du brin dessiné, posés sur une courbe douce entre ces points
 function waveGeo(r) {
-  const g = new THREE.CylinderGeometry(r, r, 1, 6, WEB_SEG, true);
-  g.userData.base = g.attributes.position.array.slice();
+  const g = new THREE.CylinderGeometry(r, r, 1, 8, FIL_SEG, true);
+  g.userData.base = g.attributes.position.array.slice(); g.setAttribute('axe', new THREE.BufferAttribute(new Float32Array(g.attributes.position.array.length), 3));
   return g;
 }
 webCore.geometry.dispose(); webInk.geometry.dispose();
-webCore.geometry = waveGeo(.045); webInk.geometry = waveGeo(.064); // brin de laine, bien visible, cerclé d'encre
+webCore.geometry = waveGeo(.056); webInk.geometry = waveGeo(.078); // brin de laine, bien visible, cerclé d'encre
 // --- la laine : un brin torsadé d'une couleur tirée au hasard à chaque lancer, une pelote au bout ---
 const YARN_C = ['#ff4f8b', '#ffd23f', '#5ff6ff', '#9be564', '#ff8a3d', '#b48cff', '#ff5a5a', '#4fa8ff', '#ffffff'].map(c => new THREE.Color(c));
 let yarnI = 0;
-const yarnTex = (() => { // torsade : bandes en diagonale (le cylindre les enroule en hélice)
-  const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
-  g.fillStyle = '#ffffff'; g.fillRect(0, 0, 64, 64); g.strokeStyle = '#a8a2b8'; g.lineWidth = 9;
-  for (let k = -64; k < 128; k += 21) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + 64, 64); g.stroke(); }
-  g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 3; for (let k = -64; k < 128; k += 21) { g.beginPath(); g.moveTo(k + 8, 0); g.lineTo(k + 72, 64); g.stroke(); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
-})();
-webCore.material.map = yarnTex; webCore.material.side = THREE.DoubleSide; webCore.material.needsUpdate = true;
+// le fil : trois brins torsadés, dont un plus clair, ombrés en aplats comme le reste ; le motif s'efface au loin pour ne pas scintiller
+const filU = { coul: { value: new THREE.Color(0xffffff) }, len: { value: 10 }, sol: { value: new V3(0, 1, 0) }, jour: { value: 1 } };
+const FIL_VS = 'attribute vec3 axe; uniform float len; varying vec3 vN, vA, vP; varying vec2 vT; void main(){ vN = normal; vA = axe; vT = vec2(uv.x, uv.y * len); vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }';
+const FIL_FS = 'uniform vec3 coul, sol; uniform float jour; varying vec3 vN, vA, vP; varying vec2 vT;';
+webCore.material = new THREE.ShaderMaterial({ uniforms: filU, side: THREE.DoubleSide, vertexShader: FIL_VS, fragmentShader: FIL_FS + `
+  void main(){
+    float t = vT.x * 3. + vT.y / .15, s = fract(t), x = 2. * s - 1., net = 1. - smoothstep(.2, .6, fwidth(t));
+    vec3 n = normalize(vN), c = normalize(cross(vA, n)); n = normalize(n + (c - vA * .5) * x * .95 * net);
+    float l = dot(n, sol) * .5 + .5 + n.y * .12, brin = mod(floor(t), 3.) < .5 ? 1. : 0.;
+    vec3 k = mix(coul, vec3(1.), .42 * brin * net);
+    vec3 o = k * mix(vec3(.6, .5, .76), vec3(1.), smoothstep(.36, .42, l)); o = mix(o, vec3(1.), .32 * smoothstep(.8, .86, l));
+    o *= 1. - .13 * net * step(.62, fract(vT.y * 26. - s * 2.2)) * (1. - smoothstep(.25, .6, fwidth(vT.y * 26.))); // fibres
+    o = mix(o, coul * vec3(.34, .24, .42), net * smoothstep(.78, .96, abs(x))); // creux entre deux brins
+    gl_FragColor = vec4(o * mix(.86, 1., jour), 1.);
+  }` });
+// duvet : de petites fibres qui dépassent du contour, visibles de près seulement
+const webFuzz = new THREE.Mesh(waveGeo(.115), new THREE.ShaderMaterial({ uniforms: filU, side: THREE.DoubleSide, vertexShader: FIL_VS, fragmentShader: FIL_FS + `
+  float h1(float a){ return fract(sin(a * 91.7) * 4375.5); }
+  void main(){
+    vec3 r = cameraPosition - vP; float d = length(r); vec3 a = normalize(vA), q = r / d; q = normalize(q - a * dot(q, a)); // vu de côté : 0 au bord du brin, 1 au bout du duvet
+    float e = dot(normalize(vN), q), b = (sqrt(max(0., 1. - e * e)) - .6) / .4; if (b < 0. || e < 0. || d > 14.) discard;
+    float y = vT.y * 38. + b * b * 2.2 * (h1(floor(vT.y * 5.)) - .5) + step(.5, vT.x) * 7.3, i = floor(y), f = fract(y) - .5, w = .1 * (1. - b) + .04;
+    if (h1(i) < .45 || b > .1 + .9 * h1(i + 3.) * h1(i + 5.) || abs(f + (h1(i + 9.) - .5) * .5 * (1. + b)) > w * mix(1., .5, smoothstep(5., 14., d))) discard;
+    gl_FragColor = vec4(mix(coul, vec3(1.), .25) * mix(.86, 1., jour), 1.);
+  }` }));
+web.add(webFuzz);
 // (la corde déformée a ses faces retournées : le contour d’encre se dessine donc côté « avant »)
 webInk.material.color.setHex(0x140a26); webInk.material.side = THREE.FrontSide; webInk.material.needsUpdate = true;
-// pelote : boule de laine enroulée (bandes croisées + deux tours de fil), lancée depuis la patte puis collée au point d'accroche
-const yarnBallTex = yarnTex.clone(); yarnBallTex.needsUpdate = true; yarnBallTex.repeat.set(3, 2);
+// pelote : des tours de fil enroulés par paquets dans tous les sens, en relief, lancée depuis la gueule puis collée au point d'accroche
+const PEL = { clair: .68, n: 11, w: .3, pas: .118, haut: .022, axes: [] }; // paquets, demi-largeur d'un paquet, écart entre deux tours, épaisseur (en rayons) ; clair : sa couleur, avant la lumière du soleil
+for (let i = 0, r = 5; i < PEL.n; i++) { const h = () => (r = r * 16807 % 2147483647) / 2147483647 * 2 - 1; h(); const n = new V3(h(), h(), h()).normalize(), u = new V3(n.y, -n.x, .3).cross(n).normalize(); PEL.axes.push({ n, u, v: new V3().crossVectors(n, u), o: i ? h() * .28 : 0, w: i ? PEL.w * (.75 + .25 * h()) : 9 }); }
+function pelPoint(d) { // le paquet du dessus à cet endroit, et ce qu'on y voit : { i, x : en travers des tours, f : le long, ombre }
+  let q = null; for (let i = 0; i < PEL.n; i++) { const a = PEL.axes[i], x = Math.asin(Math.max(-1, Math.min(1, d.dot(a.n)))) - a.o, e = Math.abs(x) - a.w; if (e < 0) q = { i, x, e, a, ombre: 1 }; else if (q && e < .07) q.ombre = Math.min(q.ombre, .55 + e * 5); }
+  q.f = Math.atan2(d.dot(q.a.u), d.dot(q.a.v)); return q;
+}
+const yarnBallTex = (() => {
+  const W = 1024, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), im = g.createImageData(W, H), d = new V3();
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const th = (y + .5) / H * Math.PI, ph = (x + .5) / W * Math.PI * 2; d.set(-Math.cos(ph) * Math.sin(th), Math.cos(th), Math.sin(ph) * Math.sin(th)); // (même sens que SphereGeometry)
+    const q = pelPoint(d), t = q.x / PEL.pas + 50, s = t - Math.floor(t), b = Math.abs(2 * s - 1), tors = ((q.f * 9 + s * 1.1) % 1 + 1) % 1;
+    let l = b > .84 ? .42 : b > .6 ? .78 : 1; if (b <= .84 && tors < .24) l *= .8; l *= q.ombre;
+    const k = (y * W + x) * 4; im.data[k] = 255 * Math.min(1, l * (.97 + .03 * l)); im.data[k + 1] = 255 * l * (.9 + .1 * l); im.data[k + 2] = 255 * Math.min(1, l * (1.08 - .08 * l)); im.data[k + 3] = 255;
+  }
+  g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4; return t;
+})();
 const yarnBallM = new THREE.MeshToonMaterial({ color: 0xffffff, map: yarnBallTex, gradientMap: grad });
 const yarnBall = new THREE.Group();
-const ybCore = new THREE.Mesh(new THREE.SphereGeometry(.42, 14, 10), yarnBallM); yarnBall.add(ybCore);
-yarnBall.add(new THREE.Mesh(new THREE.SphereGeometry(.42, 14, 10), inkMat)).scale.setScalar(1.12);
-for (const [rx, rz] of [[.4, .3], [-.5, 1.1], [1.3, -.4]]) { const w = new THREE.Mesh(new THREE.TorusGeometry(.43, .045, 5, 20), yarnBallM); w.rotation.set(rx, 0, rz); yarnBall.add(w); }
+const pelGeo = new THREE.SphereGeometry(.42, 48, 32);
+{ const P = pelGeo.attributes.position, d = new V3(); for (let i = 0; i < P.count; i++) { d.fromBufferAttribute(P, i).normalize(); const q = pelPoint(d); d.multiplyScalar(.42 * (1 + PEL.haut * (q.i ? 1 + q.i % 3 : 0) * Math.min(1, -q.e / .05))); P.setXYZ(i, d.x, d.y, d.z); } }
+const ybCore = new THREE.Mesh(pelGeo, yarnBallM); yarnBall.add(ybCore);
+{ const o = new THREE.Mesh(pelGeo, inkMat); o.scale.setScalar(1.09); yarnBall.add(o); }
 yarnBall.visible = false; scene.add(yarnBall);
 let yarnBallK = 0;
 const starShape = (ro, ri) => { const s = new THREE.Shape(); for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2, r = i % 2 ? ri : ro; s[i ? 'lineTo' : 'moveTo'](Math.cos(a) * r, Math.sin(a) * r); } return s; };
@@ -5614,7 +5685,7 @@ let splatFade = 0;
 function webShot(point, n) {
   webAge = 0; webSplatDone = false; ROPE1.reset = true;
   yarnI = (yarnI + 1 + Math.floor(Math.random() * (YARN_C.length - 1))) % YARN_C.length; // jamais deux fois la même couleur de suite
-  webCore.material.color.copy(YARN_C[yarnI]); yarnBallM.color.copy(YARN_C[yarnI]);
+  filU.coul.value.copy(YARN_C[yarnI]); yarnBallM.color.copy(YARN_C[yarnI]).multiplyScalar(PEL.clair);
   yarnBall.userData.to = point.clone().addScaledVector(n, .35); yarnBall.rotation.set(Math.random() * 6, Math.random() * 6, 0);
   splat.position.copy(point).addScaledVector(n, .06);
   splat.lookAt(point.clone().add(n)); splat.rotateZ(Math.random() * Math.PI);
@@ -5623,10 +5694,11 @@ function webShot(point, n) {
 // la laine est une vraie corde souple : une chaîne de points (intégration de Verlet) tenue à la main et au point
 // d'accroche. Elle a du poids (elle pend quand elle est molle), de l'inertie (elle fouette et traîne derrière
 // la main pendant le balancement) et se tend droite quand on tire dessus. Au départ, elle file en ondulant.
-const mkRope = (core, ink) => { const r = { P: [], O: [], reset: true, meshes: [core, ink] }; for (let i = 0; i <= WEB_SEG; i++) { r.P.push(new V3()); r.O.push(new V3()); } return r; };
-const ROPE1 = mkRope(webCore, webInk);
+const mkRope = (...meshes) => { const r = { P: [], O: [], reset: true, meshes }; for (let i = 0; i <= WEB_SEG; i++) { r.P.push(new V3()); r.O.push(new V3()); } return r; };
+const ROPE1 = mkRope(webCore, webInk, webFuzz);
+const filR = Array.from({ length: FIL_SEG + 1 }, () => ({ c: new V3(), a: new V3(), u: new V3(), w: new V3(), e: 1 }));
 const rT = new V3(), rU = new V3(), rW = new V3(), rD = new V3(), rTmp = new V3(), RUP = new V3(0, 1, 0), RSIDE = new V3(1, 0, 0);
-for (const m of [webCore, webInk]) { m.position.set(0, 0, 0); m.frustumCulled = false; }
+for (const m of ROPE1.meshes) { m.position.set(0, 0, 0); m.frustumCulled = false; }
 function webRope(hand, end, restL, dt, rope = ROPE1, taut = 0) {
   const ropeP = rope.P, ropeO = rope.O;
   const N = WEB_SEG, reach = Math.min(1, webAge / .1);
@@ -5658,23 +5730,30 @@ function webRope(hand, end, restL, dt, rope = ROPE1, taut = 0) {
   // ondulation du tir, qui s'amortit
   const A = (.55 * Math.exp(-webAge * 5)) * Math.min(1, dist / 12);
   rU.crossVectors(rD, Math.abs(rD.y) < dist * .95 ? RUP : RSIDE).normalize(); rW.crossVectors(rD, rU).normalize();
+  filU.len.value = Math.max(dist, .1); filU.jour.value = dayAmt; filU.sol.value.copy(dl.position).sub(dl.target.position).normalize();
+  // vibration à l'impact (corde pincée) et coup de fouet quand le fil se rétracte au lâcher
+  const pl = webAge > .1 ? (snapT > 0 ? .5 : .28) * Math.exp(-(webAge - .1) * 7) * Math.min(1, dist / 10) : 0;
+  for (let j = 0; j <= FIL_SEG; j++) { // les anneaux : centre, axes de la section, épaisseur
+    const q = filR[j], t = j / FIL_SEG, f = t * N, k = Math.min(N - 1, Math.floor(f)), h = f - k, a = ropeP[Math.max(0, k - 1)], b = ropeP[k], c = ropeP[k + 1], d = ropeP[Math.min(N, k + 2)], h2 = h * h, h3 = h2 * h;
+    const wa = (-h + 2 * h2 - h3) / 2, wb = (2 - 5 * h2 + 3 * h3) / 2, wc = (h + 4 * h2 - 3 * h3) / 2, wd = (h3 - h2) / 2, da = (-1 + 4 * h - 3 * h2) / 2, db = (-10 * h + 9 * h2) / 2, dc = (1 + 8 * h - 9 * h2) / 2, dd = (3 * h2 - 2 * h) / 2;
+    q.c.set(0, 0, 0).addScaledVector(a, wa).addScaledVector(b, wb).addScaledVector(c, wc).addScaledVector(d, wd);
+    q.a.set(0, 0, 0).addScaledVector(a, da).addScaledVector(b, db).addScaledVector(c, dc).addScaledVector(d, dd).normalize();
+    q.u.crossVectors(q.a, rW).normalize(); q.w.crossVectors(q.a, q.u);
+    const env = Math.sin(Math.PI * t), ox = A * env * Math.sin(t * 11 - webAge * 26) + pl * env * Math.sin(webAge * 70) * Math.sin(t * Math.PI * 2 + .6),
+      oz = A * .6 * env * Math.cos(t * 7 - webAge * 19) + pl * .5 * env * Math.cos(webAge * 55);
+    q.c.addScaledVector(q.u, ox).addScaledVector(q.w, oz);
+    // plus fine à la sortie de la gueule ; au loin elle s'épaissit pour rester lisible
+    q.e = (.72 + .28 * Math.min(1, t * dist / 1.6)) * Math.min(3.2, Math.max(1, q.c.distanceTo(camera.position) / 17));
+  }
   for (const m of rope.meshes) {
-    const pa = m.geometry.attributes.position, b = m.geometry.userData.base, arr = pa.array;
-    for (let i = 0; i < arr.length; i += 3) {
-      const t = b[i + 1] + .5, k = Math.round(t * N), c = ropeP[k];
-      // direction locale de la corde pour orienter l'anneau de la section
-      rT.subVectors(ropeP[Math.min(N, k + 1)], ropeP[Math.max(0, k - 1)]).normalize();
-      const u = rTmp.crossVectors(rT, rW).normalize(), w = rU.clone().crossVectors(rT, u);
-      // vibration à l'impact (corde pincée) et coup de fouet quand le fil se rétracte au lâcher
-      const pl = webAge > .1 ? (snapT > 0 ? .5 : .28) * Math.exp(-(webAge - .1) * 7) * Math.min(1, dist / 10) : 0;
-      const env = Math.sin(Math.PI * t), ox = A * env * Math.sin(t * 11 - webAge * 26) + pl * env * Math.sin(webAge * 70) * Math.sin(t * Math.PI * 2 + .6),
-        oz = A * .6 * env * Math.cos(t * 7 - webAge * 19) + pl * .5 * env * Math.cos(webAge * 55);
-      const sx = b[i] * (1.1 - .2 * t), sz = b[i + 2] * (1.1 - .2 * t); // un peu plus épaisse côté main
-      arr[i] = c.x + u.x * (sx + ox) + w.x * (sz + oz);
-      arr[i + 1] = c.y + u.y * (sx + ox) + w.y * (sz + oz);
-      arr[i + 2] = c.z + u.z * (sx + ox) + w.z * (sz + oz);
+    const G = m.geometry, pa = G.attributes.position, na = G.attributes.normal, aa = G.attributes.axe, b = G.userData.base, P = pa.array, n = na.array, ax = aa.array;
+    for (let i = 0; i < P.length; i += 3) {
+      const q = filR[Math.round((b[i + 1] + .5) * FIL_SEG)], x = b[i], z = b[i + 2], r = 1 / Math.hypot(x, z);
+      const X = q.u.x * x + q.w.x * z, Y1 = q.u.y * x + q.w.y * z, Z = q.u.z * x + q.w.z * z;
+      P[i] = q.c.x + X * q.e; P[i + 1] = q.c.y + Y1 * q.e; P[i + 2] = q.c.z + Z * q.e;
+      n[i] = X * r; n[i + 1] = Y1 * r; n[i + 2] = Z * r; ax[i] = q.a.x; ax[i + 1] = q.a.y; ax[i + 2] = q.a.z;
     }
-    pa.needsUpdate = true;
+    pa.needsUpdate = na.needsUpdate = aa.needsUpdate = true;
   }
 }
 function updateFx(dt) {
@@ -5698,8 +5777,6 @@ function updateFx(dt) {
     const sq = webAge > .1 && webAge < .25 ? 1 + .35 * Math.sin((webAge - .1) / .15 * Math.PI) : 1; // « pof » à l'impact
     yarnBall.scale.setScalar(yarnBallK * (k < 1 ? .6 + .4 * k : sq));
   } else if (yarnBall.visible) { yarnBallK = Math.max(0, yarnBallK - dt * 5); yarnBall.scale.setScalar(yarnBallK); if (yarnBallK <= 0) yarnBall.visible = false; }
-  // la torsade du brin garde le même pas quelle que soit la longueur
-  if (hold) yarnTex.repeat.set(1, Math.max(2, p.distanceTo(hold) / .45));
   if (splat.visible) {
     const sc = splat.scale.x; splat.scale.setScalar(sc + (1 - sc) * Math.min(1, dt * 18)); // petit « pop »
     if (!hold) splatFade -= dt * 2.5;
@@ -5878,7 +5955,7 @@ float ombreSoleil() {
 }
 
 // qui projette, qui reçoit
-const noShadow = new Set([sky, water, ground, farBM, streakMesh, shock, shock2, splat, yarnBall, pedFlash.m, web, webCore, webInk]);
+const noShadow = new Set([sky, water, ground, farBM, streakMesh, shock, shock2, splat, yarnBall, pedFlash.m, web, ...ROPE1.meshes]);
 ghosts.forEach(g => g.c.traverse(o => noShadow.add(o)));
 scene.traverse(o => {
   if (!(o.isMesh || o.isInstancedMesh) || noShadow.has(o)) return;
@@ -5977,17 +6054,18 @@ const blobDogs = blobs(DOGS.map(() => [0, 0, 0, 1, 1, 0, -.9]));
 const BLOB_CHAT = { ventre: .45, patte: 1.3, l: 1.15, L: 2, p: .42 }; // sous le ventre : pâle et allongé ; sous chaque patte : petit et marqué
 const blobHero = blobs([BLOB_CHAT.ventre, ...Array(4).fill(BLOB_CHAT.patte)].map(f => [0, 0, 0, 1, 1, 0, -f]));
 const bM = new THREE.Matrix4(), bQ = new THREE.Quaternion(), bS = new V3(), bP = new V3(), bC = new V3(), bX = new V3(), bZ = new V3();
-let blobHeroChk = 0, blobHeroHit = null, blobB = null; // blobB : tout B sauf les accroches des câbles (calculé une fois)
+let blobHeroChk = 0, blobHeroHit = null, blobB = null; const blobO = new V3(); // blobB : ce qu'il y a autour, sauf les accroches des câbles
 function updateBlobs() {
   blobU.op.value = .22 + .2 * dayAmt;
   for (let i = 0; i < cars.length; i++) {
     const cr = cars[i], D = cr.dim; if (!cr.q) continue; bP.set(cr.x, .05, cr.z); bS.set(D.W * 1.5 + .6, 1, D.L * 1.25 + .6); bM.compose(bP, cr.q, bS); blobCars.setMatrixAt(i, bM);
   }
   blobCars.instanceMatrix.needsUpdate = true;
-  for (let i = 0; i < peds.length; i++) {
-    const pd = peds[i], al = pd.lie || 0; bP.set((pd.x || 0) - Math.sin(pd.yaw || 0) * 1.1 * al, CURB + .05, (pd.z || 0) - Math.cos(pd.yaw || 0) * 1.1 * al); bS.setScalar(pd.loin ? 0 : 1.6 + .9 * al).setY(1); // (tombé : sous le corps, pas sous les pieds)
-    bM.compose(bP, Q0, bS); blobPeds.setMatrixAt(i, bM);
+  let np = 0; for (let i = 0; i < peds.length; i++) {
+    const pd = peds[i]; if (pd.loin || pd.hors) continue; const al = pd.lie || 0; bP.set((pd.x || 0) - Math.sin(pd.yaw || 0) * 1.1 * al, CURB + .05, (pd.z || 0) - Math.cos(pd.yaw || 0) * 1.1 * al); bS.setScalar(1.6 + .9 * al).setY(1); // (tombé : sous le corps, pas sous les pieds)
+    bM.compose(bP, Q0, bS); blobPeds.setMatrixAt(np++, bM);
   }
+  blobPeds.count = np;
   blobPeds.instanceMatrix.needsUpdate = true;
   RP.folk.forEach((f, i) => { bP.set(f.px, f.y + .03, f.pz); bS.setScalar(1.5 - (f.saut || 0)).setY(1); bM.compose(bP, Q0, bS); blobFolk.setMatrixAt(i, bM); }); blobFolk.instanceMatrix.needsUpdate = true;
   DOGS.forEach((g, i) => { bP.set(g.x || 0, g.libre ? .04 : CURB + .05, g.z || 0); bQ.setFromAxisAngle(Y, g.yaw || 0); bS.set(g.vu ? g.s * 1.1 : 0, 1, g.vu ? g.s * 2.3 : 0); bM.compose(bP, bQ, bS); blobDogs.setMatrixAt(i, bM); }); blobDogs.instanceMatrix.needsUpdate = true;
@@ -5997,7 +6075,10 @@ function updateBlobs() {
   }
   blobPig.instanceMatrix.needsUpdate = true;
   // héros : la tache suit le sol ou le toit juste en dessous ; elle s'élargit et pâlit avec la hauteur
-  if ((blobHeroChk = (blobHeroChk + 1) % 2) === 0) blobHeroHit = raycast(p, DOWN, 90, blobB || (blobB = B.filter(b => !b.cable)));
+  if ((blobHeroChk = (blobHeroChk + 1) % 2) === 0) { // (on ne garde que ce qui est autour du chat, relu quand il a bougé de 6 m)
+    if (!blobB || Math.hypot(p.x - blobO.x, p.z - blobO.z) > 6) { blobO.copy(p); blobB = B.filter(b => !b.cable && (b.vel || b.max.x > p.x - 8 && b.min.x < p.x + 8 && b.max.z > p.z - 8 && b.min.z < p.z + 8)); }
+    blobHeroHit = raycast(p, DOWN, 90, blobB);
+  }
   const h = blobHeroHit;
   const mur = wallN && !grounded, ok = mur || h && h.n.y > .7;
   if (ok) {
@@ -6863,6 +6944,12 @@ const RUE_T = [], RUE_L = [], RUE_B = [], RUE_P = [];
     }
   }
 }
+// dans le parc : des lampadaires le long de l'allée ronde et des diagonales
+{
+  const pose = (x, z, nx, nz) => { if (x > PARK.x0 + 4 && x < PARK.x1 - 4 && z > PARK.z0 + 4 && z < PARK.z1 - 4 && !trees.some(t => Math.hypot(t.x - x, t.z - z) < 3)) RUE_L.push({ x, z, nx, nz, y: 0 }); };
+  for (let k = 0; k < 12; k++) { const a = (k + .5) / 12 * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); pose(PARK.cx + c * 37.6, PARK.cz + s * 37.6, -c, -s); }
+  for (const [c, s] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) for (const [r, d] of [[46, 1], [64, -1], [82, 1]]) pose(PARK.cx + (c * r - s * d * 3.4) * Math.SQRT1_2, PARK.cz + (s * r + c * d * 3.4) * Math.SQRT1_2, s * d * Math.SQRT1_2, -c * d * Math.SQRT1_2);
+}
 // arbres : tronc fin, houppier en deux boules (plus naturel qu'une seule), petit carré de terre au pied
 const rueTrunk = inst(new THREE.CylinderGeometry(.18, .26, 1, 6), toon(0x5e4232), RUE_T.length, 1.3);
 const rueLeaf = inst(new THREE.IcosahedronGeometry(1, 1), toon(0xffffff), RUE_T.length * 2, 1.08);
@@ -6880,16 +6967,15 @@ const rueLampM = new THREE.MeshBasicMaterial({ color: 0x8a8478 });
 const ruePole = inst(new THREE.CylinderGeometry(.09, .13, 1, 6), toon(0x2a2a3a), RUE_L.length, 1.4);
 const rueArm = inst(new THREE.BoxGeometry(.1, .1, 1.6), toon(0x2a2a3a), RUE_L.length, 1.4);
 const rueHead = inst(new THREE.BoxGeometry(.5, .18, .8), rueLampM, RUE_L.length, 1.25);
-const rueGlow = inst(new THREE.CircleGeometry(3.2, 20), new THREE.MeshBasicMaterial({ color: 0xffc060, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -3 }), RUE_L.length, 0);
-const RUE_LH = 7.5, qFlat = new THREE.Quaternion().setFromAxisAngle(new V3(1, 0, 0), -Math.PI / 2);
+const RUE_LH = 7.5;
 RUE_L.forEach((l, i) => {
   const yw = Math.atan2(l.nx, l.nz); QT.setFromAxisAngle(Y, yw);
-  ruePole.set(i, PO.set(l.x, CURB + RUE_LH / 2, l.z), Q0, SC.set(1, RUE_LH, 1));
-  rueArm.set(i, PO.set(l.x + l.nx * .75, CURB + RUE_LH - .1, l.z + l.nz * .75), QT, SC.set(1, 1, 1));
-  rueHead.set(i, PO.set(l.x + l.nx * 1.45, CURB + RUE_LH - .25, l.z + l.nz * 1.45), QT, SC.set(1, 1, 1));
-  rueGlow.set(i, PO.set(l.x + l.nx * 1.8, CURB + .05, l.z + l.nz * 1.8), qFlat, SC.set(1, 1, 1)); // flaque de lumière au sol
+  const y0 = l.y ?? CURB;
+  ruePole.set(i, PO.set(l.x, y0 + RUE_LH / 2, l.z), Q0, SC.set(1, RUE_LH, 1));
+  rueArm.set(i, PO.set(l.x + l.nx * .75, y0 + RUE_LH - .1, l.z + l.nz * .75), QT, SC.set(1, 1, 1));
+  rueHead.set(i, PO.set(l.x + l.nx * 1.45, y0 + RUE_LH - .25, l.z + l.nz * 1.45), QT, SC.set(1, 1, 1));
 });
-ruePole.done(); rueArm.done(); rueHead.done(); rueGlow.done();
+ruePole.done(); rueArm.done(); rueHead.done();
 // bancs (assise + dossier, tournés vers la rue) et jardinières fleuries
 const rueSeat = inst(new THREE.BoxGeometry(2.2, .12, .55), toon(0x9a6a40), RUE_B.length, 1.2);
 const rueBack = inst(new THREE.BoxGeometry(2.2, .5, .1), toon(0x9a6a40), RUE_B.length, 1.2);
@@ -6911,12 +6997,83 @@ RUE_P.forEach((q, i) => {
 });
 ruePot.done(); rueBush.done(); rueFlow.done();
 for (const I of [rueTrunk, rueLeaf, ruePole, rueArm, rueSeat, rueBack, ruePot, rueBush]) { I.m.castShadow = true; I.m.receiveShadow = true; }
-// la nuit : lanternes allumées et flaques de lumière
+// la nuit : lanternes allumées (la lumière qu'elles donnent : 13i2)
 const RUE_OFF = new THREE.Color(0x8a8478), RUE_ON = new THREE.Color(0xffe09a);
 function updateRues() {
-  const k = Math.min(1, Math.max(0, (nightAmt - .25) / .4));
+  const k = eclK();
   rueLampM.color.copy(RUE_OFF).lerp(RUE_ON, k);
-  rueGlow.m.material.opacity = .32 * k; rueGlow.m.visible = k > .02;
+}
+// ---------- lumières de la ville : ce que donnent lampadaires, vitrines, écrans et phares (lu par ECLF, dans 02-outils) ----------
+const LUMI = { cote: ISL * 2 + 60, px: 2048, zone: 380, zpx: 768, lampe: 15, vitrine: 6.5, phare: 24 }; // en mètres : portée d'un lampadaire, d'une vitrine, des phares
+const eclK = () => Math.min(1, Math.max(0, (nightAmt - .1) / .42)); // tout s'allume au crépuscule
+const lumCam = new THREE.Camera(), lumFond = new THREE.Color();
+const lumCible = px => new THREE.WebGLRenderTarget(px, px, { depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+const LUM_ADD = { transparent: true, depthTest: false, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor };
+function lumPeint(cible, sc) { // dessine des taches de lumière dans une image, sans toucher au reste du rendu
+  const a = renderer.getClearAlpha(); renderer.getClearColor(lumFond); renderer.setRenderTarget(cible); renderer.setClearColor(0, 1); renderer.clear(); renderer.render(sc, lumCam); renderer.setRenderTarget(null); renderer.setClearColor(lumFond, a);
+}
+// --- l'image fixe, peinte une fois : { x, z, demi-taille, couleur, bord : 0 pour une tache ronde, sinon largeur du halo autour d'un immeuble }
+{
+  const L = [], add = (x, z, hx, hz, c, f, bord) => L.push([x, z, hx, hz, c.r * f, c.g * f, c.b * f, bord]);
+  const chaud = new THREE.Color('#ffb95e'), boutique = new THREE.Color('#ffb866');
+  for (const l of RUE_L) add(l.x + l.nx * 1.5, l.z + l.nz * 1.5, LUMI.lampe, LUMI.lampe, chaud, 1.15, 0);
+  for (const b of B) if (b.t && b.min.y < .5) add((b.min.x + b.max.x) / 2, (b.min.z + b.max.z) / 2, (b.max.x - b.min.x) / 2 + LUMI.vitrine, (b.max.z - b.min.z) / 2 + LUMI.vitrine, boutique, .5, LUMI.vitrine);
+  const EC = ['#ff5fa8', '#5fd8ff', '#ffd05a', '#a77bff'].map(c => new THREE.Color(c));
+  ECRANS.forEach((e, i) => { if (e.y - e.h / 2 < 26) add(e.x + e.nx * 7, e.z + e.nz * 7, 17, 17, EC[i % 4], .4, 0); });
+  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = L.length;
+  g.setAttribute('ou', new THREE.InstancedBufferAttribute(new Float32Array(L.flatMap(l => l.slice(0, 4))), 4)); g.setAttribute('quoi', new THREE.InstancedBufferAttribute(new Float32Array(L.flatMap(l => l.slice(4))), 4));
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ ...LUM_ADD, uniforms: { k: { value: 2 / LUMI.cote } },
+    vertexShader: 'attribute vec4 ou, quoi; uniform float k; varying vec2 v; varying vec4 vO, vQ; void main(){ v=position.xy; vO=ou; vQ=quoi; gl_Position=vec4((ou.xy+position.xy*ou.zw)*k,0.,1.); }',
+    fragmentShader: `varying vec2 v; varying vec4 vO, vQ; void main(){ float i;
+      if(vQ.w<.5){ float l=length(v); if(l>1.) discard; i=(1.-l*l)*(1.-l*l)/(1.+l*l*5.); }
+      else { float d=length(max(abs(v)*vO.zw-(vO.zw-vQ.w),0.))/vQ.w; if(d>1.) discard; i=(1.-d)*(1.-d); }
+      gl_FragColor=vec4(vQ.rgb*i*.5,1.); }` })); m.frustumCulled = false;
+  const sc = new THREE.Scene(), cible = lumCible(LUMI.px); sc.add(m); lumPeint(cible, sc);
+  ECL.eclV.value = cible.texture; ECL.eclP.value.x = 1 / LUMI.cote; g.dispose(); m.material.dispose();
+}
+// --- l'autre image, repeinte à chaque instant : les faisceaux des véhicules autour du chat
+const lumAutos = new THREE.Scene(), lumZone = lumCible(LUMI.zpx); ECL.eclD.value = lumZone.texture; ECL.eclZ.value.z = 1 / LUMI.zone;
+const phareG = new THREE.InstancedBufferGeometry(), phareA = nb => { const a = new THREE.InstancedBufferAttribute(new Float32Array(cars.length * nb), nb); a.setUsage(THREE.DynamicDrawUsage); return a; };
+const phareOu = phareA(4), phareDim = phareA(4); // x, z, direction (sinus, cosinus) ; largeur, longueur, frein, vélo
+phareG.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]), 3)); phareG.setIndex([0, 1, 2, 0, 2, 3]); phareG.setAttribute('ou', phareOu); phareG.setAttribute('dim', phareDim); phareG.instanceCount = 0;
+{
+  const m = new THREE.Mesh(phareG, new THREE.ShaderMaterial({ ...LUM_ADD, uniforms: { z: ECL.eclZ },
+    vertexShader: `attribute vec4 ou, dim; uniform vec3 z; varying vec2 v; varying vec4 vD; void main(){ vD=dim; v=vec2(position.x*9.,mix(-dim.y*.5-4.,dim.y*.5+${LUMI.phare}.,position.y));
+      vec2 w=ou.xy+vec2(ou.w,-ou.z)*v.x+ou.zw*v.y; gl_Position=vec4((w-z.xy)*z.z*2.,0.,1.); }`,
+    fragmentShader: `varying vec2 v; varying vec4 vD; void main(){ float s=v.y-vD.y*.5, r=-vD.y*.5-v.y; vec3 c=vec3(0.);
+      if(s>0.){ float e=vD.x*.36, a=max(smoothstep(.36,.12,abs(v.x-e)/(s+.8)),smoothstep(.36,.12,abs(v.x+e)/(s+.8))), f=1.-s/${LUMI.phare}.; c=vec3(1.,.9,.68)*a*f*f*smoothstep(-.4,1.6,s)*mix(1.05,.5,vD.w); }
+      float q=length(vec2(max(abs(v.x)-vD.x*.3,0.),max(r,0.)))/3.6; if(r>-.6) c+=vec3(1.,.1,.12)*max(0.,1.-q)*max(0.,1.-q)*(.35+.8*vD.z);
+      gl_FragColor=vec4(c*.5,1.); }` })); m.frustumCulled = false; lumAutos.add(m);
+}
+// --- ce qu'on voit dans l'air : faisceaux et éclats. Une seule forme par véhicule (2 cônes, 2 éclats blancs, 2 rouges), une par lampadaire (cône et éclat)
+function lumForme(cones, eclats) { // cônes : [x, y, z, axe 'z' | 'y', longueur, rayon début, rayon fin] ; éclats : [x, y, z, taille, genre]
+  const P = [], N = [], T = [], I = []; const pt = (p, n, t) => { P.push(...p); N.push(...n); T.push(...t); return P.length / 3 - 1; };
+  for (const [x, y, z, ax, L, r0, r1] of cones) { const S = 14, b = P.length / 3; for (let i = 0; i <= S; i++) { const a = i / S * Math.PI * 2, c = Math.cos(a), s = Math.sin(a); for (const t of [0, 1]) { const r = t ? r1 : r0; pt(ax === 'z' ? [x + c * r, y + s * r - t * .5, z + L * t] : [x + c * r, y - L * t, z + s * r], ax === 'z' ? [c, s, 0] : [c, 0, s], [0, t, x, 0]); } if (i < S) { const k = b + i * 2; I.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } } }
+  for (const [x, y, z, taille, genre] of eclats) { const b = P.length / 3; for (const [u, w] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) pt([x, y, z], [u, w, 0], [genre, 0, x, taille]); I.push(b, b + 1, b + 2, b, b + 2, b + 3); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('quoi', new THREE.Float32BufferAttribute(T, 4)); g.setIndex(I); return g;
+}
+const LUM_AIR = auto => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { p: ECL.eclP },
+  vertexShader: `${auto ? 'attribute vec4 dim;' : ''} attribute vec4 quoi; uniform vec2 p; varying vec3 vC; varying vec2 v; varying float vG; void main(){ vec3 q=position; vG=quoi.x; v=normal.xy;
+    ${auto ? 'q.x+=quoi.z*(dim.x-1.); q.z+=sign(q.z)*dim.y*.5; if(dim.w>.5&&quoi.z<0.) q=vec3(0.,-90.,0.);' : ''}
+    mat4 M=modelMatrix*instanceMatrix; vec4 w=M*vec4(q,1.); vec3 c=cameraPosition-w.xyz; float d=length(c); c/=d; float br=smoothstep(900.,150.,d);
+    if(quoi.x<.5){ float f=abs(dot(normalize(mat3(M)*normal),c)); vC=vec3(1.,.86,.6)*(1.-quoi.y)*(1.-quoi.y)*f*f*${auto ? '.3' : '.2'}*smoothstep(1.,7.,d)*smoothstep(260.,60.,d); gl_Position=projectionMatrix*viewMatrix*w; }
+    else { ${auto ? 'float f=max(0.,dot(normalize(mat3(M)*vec3(0.,0.,quoi.x<1.5?1.:-1.)),c));' : 'float f=.55;'} float t=quoi.w*(.35+.65*f*f)*max(1.,d/55.);
+      vC=(quoi.x<1.5?vec3(1.,.9,.68)*(${auto ? '.1+.9*f*f' : '.5'}):vec3(1.,.12,.14)*(.35+.4*f${auto ? '*(1.+dim.z)' : ''}))*br; vec4 e=viewMatrix*vec4(w.xyz+c*.35,1.); e.xy+=normal.xy*t; gl_Position=projectionMatrix*e; }
+    vC*=p.y; }`,
+  fragmentShader: 'varying vec3 vC; varying vec2 v; varying float vG; void main(){ float i=1.; if(vG>.5){ float l=length(v); if(l>1.) discard; i=(1.-l)*(1.-l)*.75+smoothstep(.3,.2,l)*.6; } gl_FragColor=vec4(vC*i,1.); }' });
+const phareM = new THREE.InstancedMesh(lumForme([[.36, .72, .02, 'z', 9, .12, 1.5], [-.36, .72, .02, 'z', 9, .12, 1.5]], [[.36, .72, .05, 1.1, 1], [-.36, .72, .05, 1.1, 1], [.36, .8, -.05, .6, 2], [-.36, .8, -.05, .6, 2]]), LUM_AIR(true), cars.length);
+phareM.geometry.setAttribute('dim', phareDim); phareM.instanceMatrix.setUsage(THREE.DynamicDrawUsage); phareM.frustumCulled = false; phareM.renderOrder = 3; scene.add(phareM);
+const lampAir = inst(lumForme([[0, 0, 0, 'y', RUE_LH - .4, .3, 3.6]], [[0, -.1, 0, 1.5, 1]]), LUM_AIR(false), RUE_L.length); lampAir.m.renderOrder = 3;
+RUE_L.forEach((l, i) => lampAir.set(i, PO.set(l.x + l.nx * 1.45, (l.y ?? CURB) + RUE_LH - .35, l.z + l.nz * 1.45), Q0, SC.set(1, 1, 1))); lampAir.done();
+function updateLumieres() {
+  const k = eclK(); ECL.eclP.value.y = k; phareM.visible = lampAir.m.visible = k > .01; if (k <= .01) return;
+  const c = camera.position, pas = LUMI.zone / LUMI.zpx, X = Math.round(c.x / pas) * pas, Z = Math.round(c.z / pas) * pas; ECL.eclZ.value.x = X; ECL.eclZ.value.y = Z;
+  let n = 0; for (const cr of cars) {
+    if (!cr.q || Math.abs(cr.x - c.x) > 420 || Math.abs(cr.z - c.z) > 420) continue; const D = cr.dim, q = cr.q;
+    phareOu.setXYZW(n, cr.x, cr.z, 2 * (q.x * q.z + q.w * q.y), 1 - 2 * (q.x * q.x + q.y * q.y)); phareDim.setXYZW(n, D.W, D.L, cr.fr || 0, cr.kind === 'velo' ? 1 : 0);
+    phareM.setMatrixAt(n++, M4.compose(PO.set(cr.x, 0, cr.z), q, SC.set(1, 1, 1)));
+  }
+  phareM.count = phareG.instanceCount = n; phareOu.needsUpdate = phareDim.needsUpdate = phareM.instanceMatrix.needsUpdate = true; lumPeint(lumZone, lumAutos);
 }
 // ---------- feuilles : quand le chat fonce dans un houppier, quelques feuilles s'envolent puis retombent en voletant ----------
 const FEUIL = { vmin: 12, n: 9, taille: [.34, .54], vie: [1, 1.9], repos: .5 }; // vitesse minimale ; feuilles par arbre (plus vite = un peu plus) ; repos entre deux gerbes (s)
@@ -6950,6 +7107,95 @@ function feuGerbe(o, s, part = 1) {
     feuilles.emit(x + frnd(-.7, .7), y + frnd(-.4, .7), z + frnd(-.7, .7), v.x * k + Math.cos(a) * u + D.x * 2.5, frnd(1, 5) + D.y * 2, v.z * k + Math.sin(a) * u + D.z * 2.5, frnd(...FEUIL.vie), frnd(...FEUIL.taille), o.c[i % 3]);
   }
 }
+// ---------- tri de la ville : on ne dessine que les quartiers visibles ----------
+// Les objets fixes (immeubles, arbres, lampadaires, enseignes…) sont rangés par case de la taille d'un pâté. À chaque rendu, on regarde
+// quelles cases sont dans l'image ; s'il en manque une, on recopie en tête des tableaux les objets des cases visibles, avec une marge
+// tout autour : en tournant la tête, on ne recopie que de temps en temps. Les ombres ont leurs propres copies, qu'on ne voit jamais :
+// une pour les cases autour du chat (carte fine), une pour toute la ville (carte large, redessinée seulement quand le soleil bouge).
+const TRI = { cases: P, marge: 1.3, ombre: 45, mini: 100, loin: 260 }; // marge : champ élargi ; loin : un objet disparaît à 260 fois sa taille
+const triCases = [], triGroupes = [], triOmbres = [], triMats = [];
+{
+  const mobiles = new Set([phareM, roofFans.m, lightLamp, pedPhone.m, pedPhone.o, pedFlash.m, pedFlash.o, streakMesh, blobCars, blobPeds, blobPig, blobFolk, blobDogs, blobHero]);
+  const L = scene.children.filter(m => m.isInstancedMesh && !mobiles.has(m) && m.count >= TRI.mini && m.count === m.instanceMatrix.count && m.instanceMatrix.usage !== THREE.DynamicDrawUsage && m.position.lengthSq() === 0 && m.quaternion.w === 1);
+  const parInst = g => Object.entries(g.attributes).filter(([, a]) => a.isInstancedBufferAttribute);
+  // vont ensemble ceux qui partagent leurs matrices (immeuble et sa couche d'ombre) ou une forme qui porte des données par objet
+  const G = [], cle = new Map();
+  for (const m of L) {
+    const ks = [m.instanceMatrix, ...(parInst(m.geometry).length ? [m.geometry] : [])]; let g = ks.map(k => cle.get(k)).find(Boolean);
+    if (!g) G.push(g = []); g.push(m); for (const k of ks) cle.set(k, g);
+  }
+  const M = new THREE.Matrix4(), b = new THREE.Box3(), index = new Map(), taille = new V3();
+  const laCase = k => { let c = index.get(k); if (!c) { c = { b: new THREE.Box3(), vue: false, ombre: false, d: 0 }; index.set(k, c); triCases.push(c); } return c; };
+  for (const g of G) {
+    const n = g[0].count; if (g.some(m => m.count !== n)) continue;
+    const geo = g[0].geometry, par = new Map(); geo.computeBoundingBox(); let gros = 0;
+    for (let i = 0; i < n; i++) {
+      M.fromArray(g[0].instanceMatrix.array, i * 16); b.copy(geo.boundingBox).applyMatrix4(M); b.getSize(taille); b.expandByScalar(1); gros = Math.max(gros, taille.length());
+      const x = M.elements[12], z = M.elements[14], c = laCase(Math.max(taille.x, taille.z) > TRI.cases * 1.6 ? 'grand' : Math.round(x / TRI.cases) + ',' + Math.round(z / TRI.cases));
+      c.b.union(b); if (!par.has(c)) par.set(c, []); par.get(c).push(i);
+    }
+    const plages = []; let k = 0; for (const [c, l] of par) { plages.push({ c, a: k, n: l.length }); k += l.length; }
+    const ordre = [...par.values()].flat(), attrs = new Map();
+    const range = a => { let q = attrs.get(a); if (q) return q; const w = a.itemSize, src = new a.array.constructor(n * w); ordre.forEach((i, j) => { for (let e = 0; e < w; e++) src[j * w + e] = a.array[i * w + e]; });
+      const dst = new THREE.InstancedBufferAttribute(new a.array.constructor(n * w), w, a.normalized); dst.setUsage(THREE.DynamicDrawUsage); attrs.set(a, q = { src, dst, w }); return q; };
+    const faits = new Set(), forme = g[0].geometry; let mats = null;
+    for (const m of g) {
+      const q = range(m.instanceMatrix); if (m.castShadow) mats = { m, src: q.src };
+      if (m.instanceColor) m.instanceColor = range(m.instanceColor).dst;
+      if (!faits.has(m.geometry)) { faits.add(m.geometry); for (const [nom, a] of parInst(m.geometry)) m.geometry.setAttribute(nom, range(a).dst); }
+      m.instanceMatrix = q.dst;
+    }
+    triGroupes.push({ meshes: g, plages, attrs: [...attrs.values()], loin: gros * TRI.loin });
+    if (mats) { // les deux copies pour les ombres : leur matière n'est visible que pendant le dessin des cartes d'ombre
+      const nue = new THREE.BufferGeometry(); nue.setIndex(forme.index); nue.setAttribute('position', forme.attributes.position); nue.setAttribute('normal', forme.attributes.normal); nue.setAttribute('uv', forme.attributes.uv);
+      const mat = new THREE.MeshBasicMaterial({ side: mats.m.material.side }); mat.visible = false; triMats.push(mat);
+      const copie = (tab, us) => { const o = new THREE.InstancedMesh(nue, mat, n); o.instanceMatrix = new THREE.InstancedBufferAttribute(tab, 16); o.instanceMatrix.setUsage(us); o.frustumCulled = false; o.castShadow = true; o.visible = false; scene.add(o); return o; };
+      triOmbres.push({ pres: copie(new Float32Array(n * 16), THREE.DynamicDrawUsage), toute: copie(mats.src, THREE.StaticDrawUsage), src: mats.src, plages });
+      for (const m of g) m.castShadow = false;
+    }
+  }
+}
+// recopie en tête de `dst` les objets des cases retenues ; renvoie leur nombre
+function triCopie(plages, garde, src, dst, w) {
+  let n = 0; for (let i = 0; i < plages.length;) {
+    if (!garde(plages[i].c)) { i++; continue; }
+    const a = plages[i].a; let k = 0; while (i < plages.length && garde(plages[i].c)) k += plages[i++].n; // (les cases voisines dans le tableau partent d'un bloc)
+    dst.array.set(src.subarray(a * w, (a + k) * w), n * w); n += k;
+  }
+  dst.updateRange.offset = 0; dst.updateRange.count = Math.max(1, n * w); dst.needsUpdate = true; return n;
+}
+const triF = new THREE.Frustum(), triM = new THREE.Matrix4(), triCam = new THREE.PerspectiveCamera(), triPos = new V3(1e9, 0, 0), triU = new V3(), triV = new V3(), triN = new V3(), triC = new V3(), triH = new V3();
+function triVue(cam) {
+  triF.setFromProjectionMatrix(triM.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)); let manque = triPos.distanceToSquared(cam.position) > 900;
+  for (const c of triCases) if (!c.vue && triF.intersectsBox(c.b)) { manque = true; break; }
+  if (!manque) return;
+  triPos.copy(cam.position); triCam.copy(cam, false); triCam.fov = Math.min(150, 2 * Math.atan(Math.tan(cam.fov * Math.PI / 360) * TRI.marge / cam.zoom) * 180 / Math.PI); triCam.zoom = 1; triCam.clearViewOffset(); triCam.updateProjectionMatrix();
+  triF.setFromProjectionMatrix(triM.multiplyMatrices(triCam.projectionMatrix, cam.matrixWorldInverse));
+  for (const c of triCases) { c.d = c.b.distanceToPoint(cam.position); c.vue = c.d < 30 || triF.intersectsBox(c.b); }
+  for (const g of triGroupes) { const garde = c => c.vue && c.d < g.loin; let n = 0; for (const a of g.attrs) n = triCopie(g.plages, garde, a.src, a.dst, a.w); for (const m of g.meshes) m.count = n; }
+}
+function triOmbre() { // les cases dont l'ombre peut tomber autour du chat : celles que traverse la boîte de la carte fine
+  const e = dl.shadow.camera; triN.copy(dl.position).sub(dl.target.position).normalize(); shM.lookAt(triN, triC.set(0, 0, 0), Math.abs(triN.y) > .99 ? triU.set(0, 0, 1) : Y); triU.setFromMatrixColumn(shM, 0); triV.setFromMatrixColumn(shM, 1);
+  const dedans = (c, m) => { c.b.getCenter(triC).sub(dl.target.position); c.b.getSize(triH).multiplyScalar(.5);
+    return Math.abs(triC.dot(triU)) < e.right + m + Math.abs(triU.x) * triH.x + Math.abs(triU.y) * triH.y + Math.abs(triU.z) * triH.z && Math.abs(triC.dot(triV)) < e.top + m + Math.abs(triV.x) * triH.x + Math.abs(triV.y) * triH.y + Math.abs(triV.z) * triH.z; };
+  if (!triCases.some(c => !c.ombre && dedans(c, 0))) return;
+  for (const c of triCases) c.ombre = dedans(c, TRI.ombre);
+  for (const o of triOmbres) o.pres.count = triCopie(o.plages, c => c.ombre, o.src, o.pres.instanceMatrix, 16);
+}
+{ const f = renderer.shadowMap.render; renderer.shadowMap.render = (...a) => { for (const m of triMats) m.visible = true; f.apply(renderer.shadowMap, a); for (const m of triMats) m.visible = false; }; }
+// les ensembles (place, grues, bateaux, grande roue, dirigeable) : on saute les pièces trop petites à l'image, moins de 2 pixels environ.
+// Jamais la laine (ses points sont calculés dans la ville, pas autour de son centre), ni ce qui est caché au départ (pelote, traînées du chat)
+const triPieces = [], TRI_PX = .003; let triTour = 0;
+{ const s = new THREE.Vector3(); scene.updateMatrixWorld(); for (const g of scene.children) if (g.isGroup && g.visible && g !== hero && g !== web) g.traverse(o => { if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.frustumCulled) return; if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); const b = o.geometry.boundingSphere; triPieces.push({ o, r: b.radius + b.center.length() }); }); }
+function triDetails(cam) { // un tiers des pièces par image
+  triTour = (triTour + 1) % 3; const c = cam.position, k = TRI_PX * Math.tan(cam.fov * Math.PI / 360) / .7;
+  for (let i = triTour; i < triPieces.length; i += 3) { const q = triPieces[i], e = q.o.matrixWorld.elements; q.o.layers.mask = q.r * q.o.matrixWorld.getMaxScaleOnAxis() > k * Math.hypot(e[12] - c.x, e[13] - c.y, e[14] - c.z) ? 1 : 0; }
+}
+scene.onBeforeRender = (_, __, cam) => {
+  triDetails(cam);
+  const toute = dlLoin.shadow.needsUpdate, fine = dl.shadow.needsUpdate && !toute; triVue(cam); if (fine) triOmbre();
+  for (const o of triOmbres) { o.pres.visible = fine; o.toute.visible = toute; }
+};
 // --- chat : course à 4 pattes, queue à ressorts, oreilles, mimiques au repos ---
 let quadK = 0, quadOn = false, quadLastT = -9, catIdleT = 0, mimic = null, mimicNext = 3.5, earTw = 0, earTwT = 2, tailInit = false;
 let hdX = 0, hdY = 0, hdZ = 0, mouthK = 0;
@@ -7483,7 +7729,7 @@ function frame(now) {
   const dt = figeN ? 1e-4 : raw * timeScale(raw) * BANC.slow; T += dt; bancTick(dt); // ralenti éventuel au sommet d'une figure
   if (mode === 'play') { for (let i = 0; i < 3; i++) step(dt / 3); if (started && got < RINGS) runT += dt; tutoTick(dt); } // course finie : le chrono s'arrête (balade libre)
   else if (mode === 'menu') { step(dt); }
-  updateCamera(dt); bancCamera(); if (mode !== 'pause') animHero(dt); updateAccueil(dt); updateRues(); updateRings(dt); succTick(dt); updateHook(); updateFx(dt); updateSpeedFx(dt); updateCity(dt); updateLife(dt); updateShadows(); updateBlobs(); if (mode === 'play') figureApex();
+  updateCamera(dt); bancCamera(); if (mode !== 'pause') animHero(dt); updateAccueil(dt); updateRues(); updateRings(dt); succTick(dt); updateHook(); updateFx(dt); updateSpeedFx(dt); updateCity(dt); updateLife(dt); updateShadows(); updateBlobs(); updateLumieres(); if (mode === 'play') figureApex();
   }
   skinVitrine(raw);
   sky.position.copy(camera.position);
@@ -7666,7 +7912,7 @@ const ACCU = (() => {
 })();
 // sa pelote : la même que celle du fil, en rose, avec un bout de laine qui traîne
 const accBall = yarnBall.clone(true);
-accBall.traverse(m => { if (m.material && m.material !== inkMat) { m.material = m.material.clone(); m.material.color.set('#ff4f8b'); } });
+accBall.traverse(m => { if (m.material && m.material !== inkMat) { m.material = m.material.clone(); m.material.color.set('#ff4f8b').multiplyScalar(PEL.clair); } });
 const ACC_R = .26; accBall.scale.setScalar(ACC_R / .42); accBall.visible = false; scene.add(accBall);
 const ACC_A = .34; // la pelote va et vient de ± 34 cm, à portée de pattes
 let accX = ACC_A, accRoll = 0;

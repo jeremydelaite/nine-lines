@@ -26,7 +26,7 @@ function objet3D(nom, nb, plie, encre, { couleur = 0x76767e, poil = '' } = {}) {
   return {
     lots, debut() { for (const L of lots) L.n = 0; },
     place(mat, pres, A, Bp, c) { const L = lots[pres ? 0 : 1], i = L.n++; L.m.setMatrixAt(i, mat); L.m.setColorAt(i, c); L.pA.setXYZW(i, A[0], A[1], A[2], A[3]); L.pB.setXYZW(i, Bp[0], Bp[1], Bp[2], Bp[3]); },
-    fin() { for (const L of lots) { L.m.count = L.o.count = L.n; if (L.n || L.av) for (const a of [L.m.instanceMatrix, L.m.instanceColor, L.pA, L.pB]) a.needsUpdate = true; L.av = L.n; } },
+    fin() { for (const L of lots) { L.m.count = L.o.count = L.n; L.m.visible = L.o.visible = L.n > 0; if (L.n || L.av) for (const a of [L.m.instanceMatrix, L.m.instanceColor, L.pA, L.pB]) a.needsUpdate = true; L.av = L.n; } },
   };
 }
 // posé : pA = corps penché, tête penchée, tête tournée, tête avancée ; pB = pattes (balancement et levée, gauche puis droite)

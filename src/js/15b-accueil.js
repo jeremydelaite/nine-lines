@@ -41,7 +41,7 @@ const ACCU = (() => {
 })();
 // sa pelote : la même que celle du fil, en rose, avec un bout de laine qui traîne
 const accBall = yarnBall.clone(true);
-accBall.traverse(m => { if (m.material && m.material !== inkMat) { m.material = m.material.clone(); m.material.color.set('#ff4f8b'); } });
+accBall.traverse(m => { if (m.material && m.material !== inkMat) { m.material = m.material.clone(); m.material.color.set('#ff4f8b').multiplyScalar(PEL.clair); } });
 const ACC_R = .26; accBall.scale.setScalar(ACC_R / .42); accBall.visible = false; scene.add(accBall);
 const ACC_A = .34; // la pelote va et vient de ± 34 cm, à portée de pattes
 let accX = ACC_A, accRoll = 0;

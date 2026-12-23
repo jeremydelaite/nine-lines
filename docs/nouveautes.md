@@ -23,6 +23,8 @@ La version en ligne est toujours la dernière.
   place à marches avec sa fontaine et son chat ailé en statue dorée ; les véhicules la contournent.
 - **Quatre ponts suspendus refaits** : pylônes nervurés sur leurs piles, câbles ancrés sur chaque rive, chaussée marquée,
   trottoirs, garde-corps, lampadaires, et un nom pour chacun.
+- **Vrai éclairage de nuit** : les lampadaires, les vitrines, les écrans et les phares éclairent la rue, les façades, les passants, les
+  arbres et les véhicules. Tout s'allume au crépuscule, et le parc a ses propres lampadaires.
 - **Vrais klaxons**, différents selon les véhicules, et une sonnette pour les vélos.
 - **Passants, pigeons et chiens en 3D** : six passants différents dans les rues, sur les toits et au parc ; des pigeons
   qui picorent, s'envolent et reviennent ; des labradors et des corgis.
@@ -32,6 +34,9 @@ La version en ligne est toujours la dernière.
 
 ### Amélioré
 
+- **Laine redessinée** : un fil à trois brins torsadés avec un léger duvet, et une vraie pelote aux tours de fil en relief.
+- **Jeu plus fluide** : seuls les quartiers visibles sont dessinés, et les passants et véhicules hors de l'image ne sont plus animés.
+  L'image, elle, ne change pas.
 - Le chat s'assoit comme un vrai chat : pattes avant droites, dos arrondi, queue enroulée autour de lui.
 - La ville est beaucoup plus peuplée, et les passants se contournent.
 - Un peu plus de circulation dans les rues.

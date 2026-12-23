@@ -531,7 +531,7 @@ function frame(now) {
   const dt = figeN ? 1e-4 : raw * timeScale(raw) * BANC.slow; T += dt; bancTick(dt); // ralenti éventuel au sommet d'une figure
   if (mode === 'play') { for (let i = 0; i < 3; i++) step(dt / 3); if (started && got < RINGS) runT += dt; tutoTick(dt); } // course finie : le chrono s'arrête (balade libre)
   else if (mode === 'menu') { step(dt); }
-  updateCamera(dt); bancCamera(); if (mode !== 'pause') animHero(dt); updateAccueil(dt); updateRues(); updateRings(dt); succTick(dt); updateHook(); updateFx(dt); updateSpeedFx(dt); updateCity(dt); updateLife(dt); updateShadows(); updateBlobs(); if (mode === 'play') figureApex();
+  updateCamera(dt); bancCamera(); if (mode !== 'pause') animHero(dt); updateAccueil(dt); updateRues(); updateRings(dt); succTick(dt); updateHook(); updateFx(dt); updateSpeedFx(dt); updateCity(dt); updateLife(dt); updateShadows(); updateBlobs(); updateLumieres(); if (mode === 'play') figureApex();
   }
   skinVitrine(raw);
   sky.position.copy(camera.position);
