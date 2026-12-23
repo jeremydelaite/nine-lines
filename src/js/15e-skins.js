@@ -63,7 +63,7 @@ function skinMenu() {
   box.innerHTML = `<h2>${sesc(L.title)} <span>${SKINS.filter(skinOuvert).length} / ${SKINS.length}</span></h2><div class="skins">` + SKINS.map(k => {
     const ok = skinOuvert(k), mis = settings.skin === k.id, cache = k.tout && !ok, n = k.tout ? SUCC_L.length : SUCC_N[k.s], q = k.tout ? ['', L.tout] : k.s && S.it[k.s], fait = k.tout ? succ.ok.size : succ.max[k.s] || 0;
     return `<button type="button" data-skin="${k.id}" aria-pressed="${mis}"${ok ? '' : ' aria-disabled="true"'}>${cache ? skinSecret : skinTete(k)}<b>${sesc(cache ? L.secret : L.it[k.id])}</b>` +
-      (ok ? mis ? `<small>${sesc(L.mis)}</small>` : '' : `<small>${cache ? '' : '🔒 '}${sesc(q[1])}${n ? ` (${Math.min(n, fait)} / ${n}${q[2] || ''})` : ''}</small>`) + '</button>';
+      (ok ? `<small>${mis ? sesc(L.mis) : '&nbsp;'}</small>` /* ligne toujours réservée : la case ne grandit pas quand on la choisit */ : `<small>${cache ? '' : '🔒 '}${sesc(q[1])}${n ? ` (${Math.min(n, fait)} / ${n}${q[2] || ''})` : ''}</small>`) + '</button>';
   }).join('') + '</div>';
   for (const b of box.querySelectorAll('[data-skin]')) b.addEventListener('click', () => {
     const k = SKINS.find(k => k.id === b.dataset.skin); if (!skinOuvert(k)) return;

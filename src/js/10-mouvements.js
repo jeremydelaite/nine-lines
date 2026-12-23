@@ -867,12 +867,13 @@ function step(dt) {
       catSpd = tgt > catSpd ? Math.min(tgt, catSpd + rate * dt) : Math.max(tgt, catSpd - rate * dt);
       v.x = catHead.x * catSpd; v.z = catHead.z * catSpd;
       }
-      // en marchant, on s'arrête au bord au lieu de tomber (pour sauter, Espace ; pour se laisser tomber, courir)
-      if (runK < .5 && !sprint && !sling && !groundMover) {
+      // en marchant, on s'arrête au bord au lieu de tomber (pour sauter, Espace ; pour se laisser tomber, courir) ;
+      // en tendant le lance-pierre aussi, toujours : on recule sans voir le vide (la mer compte comme du vide)
+      if ((sling || (runK < .5 && !sprint)) && !groundMover) {
         const hv = Math.hypot(v.x, v.z);
         if (hv > .5) {
           const fx = p.x + v.x / hv * (R * .7), fz = p.z + v.z / hv * (R * .7), feet = p.y - R;
-          const supported = feet < .3 || RAMPS.some(r => fx > r.x0 && fx < r.x1 && fz > r.z0 && fz < r.z1 && Math.abs(rampH(r, fx, fz) - feet) < 1.2) || B.some(b => !b.noCol && b.min.x <= fx && b.max.x >= fx && b.min.z <= fz && b.max.z >= fz && b.max.y <= feet + .3 && b.max.y >= feet - 1.2);
+          const supported = (feet < .3 && !(sling && Math.max(Math.abs(fx), Math.abs(fz)) > ISL - .3)) || RAMPS.some(r => fx > r.x0 && fx < r.x1 && fz > r.z0 && fz < r.z1 && Math.abs(rampH(r, fx, fz) - feet) < 1.2) || B.some(b => !b.noCol && b.min.x <= fx && b.max.x >= fx && b.min.z <= fz && b.max.z >= fz && b.max.y <= feet + .3 && b.max.y >= feet - 1.2);
           if (!supported) { v.x = 0; v.z = 0; }
         }
       }

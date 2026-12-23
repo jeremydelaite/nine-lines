@@ -378,26 +378,18 @@ function animHero(dt) {
   if (hold) {
     // longueur réelle du fil : au balancement, la corde peut être plus longue que la distance → elle pend, souple
     const slack = L => anchor ? L + Math.min(Math.max(0, ropeL + .4 - L), L * .006) : L; // un peu de mou, jamais flasque
-    if (webHand === '2') { // deux mains : deux fils côte à côte
-      const hR = mouthTip.localToWorld(new V3(-.04, 0, 0)), hL = mouthTip.localToWorld(new V3(.04, 0, 0)); // les deux brins dans la gueule
-      const eR = hold.clone().add(webOffR), eL = hold.clone().add(webOffL);
-      web.visible = web2.visible = true;
-      const tt = sling ? .4 + sling.s / SLING_MAX : 0; // lance-pierre : fils tendus
-      webRope(hR, eR, slack(eR.distanceTo(hR)), dt, ROPE1, tt); webRope(hL, eL, slack(eL.distanceTo(hL)), dt, ROPE2, tt);
-    } else {
-      const hand = mouthTip.getWorldPosition(new V3()); // la laine part de la gueule
-      web.visible = true; web2.visible = false; webRope(hand, hold, slack(hold.distanceTo(hand)), dt, ROPE1, zipping && webAge > .1 ? .35 : 0); // clic droit : le fil qui nous tire est tendu, droit
-      snapEnd.copy(hold); snapHand.copy(hand);
-    }
+    const hand = mouthTip.getWorldPosition(new V3()); // la laine part de la gueule
+    web.visible = true; webRope(hand, hold, slack(hold.distanceTo(hand)), dt, ROPE1, sling ? .4 + sling.s / SLING_MAX : zipping && webAge > .1 ? .35 : 0); // lance-pierre et clic droit : le fil est tendu, droit
+    snapEnd.copy(hold); snapHand.copy(hand);
     snapT = 0; wasHold = !!anchor;
   } else if (wasHold && mode === 'play') { wasHold = false; snapT = SNAP_D; webAge = .1; } // on vient de lâcher : le fil claque
   else if (snapT > 0) { // il se rétracte vers la pelote en fouettant
     snapT = Math.max(0, snapT - dt); const k = 1 - snapT / SNAP_D, e = k * k;
     const hand = mouthTip.getWorldPosition(new V3());
     snapHand.lerpVectors(hand, snapEnd, e);
-    web.visible = snapT > 0; web2.visible = false;
+    web.visible = snapT > 0;
     if (web.visible) webRope(snapHand, snapEnd, snapHand.distanceTo(snapEnd) * 1.01, dt, ROPE1);
-  } else web.visible = web2.visible = false;
+  } else web.visible = false;
 }
 
 // caméra : orbite autour du héros ; si un mur est entre les deux, elle se rapproche tout de suite

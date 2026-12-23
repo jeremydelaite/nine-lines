@@ -33,6 +33,8 @@ La version en ligne est toujours la dernière.
 
 ### Corrigé
 
+- Lance-pierre : un seul fil de laine au lieu de deux, et le chat s'arrête au bord du toit quand il recule pour le tendre.
+- Page Skins : les cases ne changent plus de taille quand on choisit un pelage.
 - Les pattes du chat ne s'enfoncent plus dans le sol en pause et à la fin de la course.
 - Les passants ne traversent plus les façades et restent sur le trottoir.
 - Plus de pan noir au bord des murs vus de très près.

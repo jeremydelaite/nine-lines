@@ -193,26 +193,11 @@ const splatI = new THREE.Mesh(new THREE.ShapeGeometry(starShape(1.45, .72)), new
 splatW.position.z = .03; splat.add(splatI, splatW); splat.visible = false; scene.add(splat);
 let splatFade = 0;
 // appelé quand la laine part vers un point (balancement ou zip)
-// main qui tire : 'R' droite, 'L' gauche, '2' les deux (deux fils côte à côte vers le même point d'accroche)
-let webHand = 'R', webLast = 'R';
-const webOffR = new V3(), webOffL = new V3();
 function webShot(point, n) {
-  webAge = 0; webSplatDone = false; ROPE1.reset = ROPE2.reset = true;
+  webAge = 0; webSplatDone = false; ROPE1.reset = true;
   yarnI = (yarnI + 1 + Math.floor(Math.random() * (YARN_C.length - 1))) % YARN_C.length; // jamais deux fois la même couleur de suite
   webCore.material.color.copy(YARN_C[yarnI]); yarnBallM.color.copy(YARN_C[yarnI]);
   yarnBall.userData.to = point.clone().addScaledVector(n, .35); yarnBall.rotation.set(Math.random() * 6, Math.random() * 6, 0);
-  // côté du point par rapport à la direction prise : à droite → main droite, à gauche → main gauche ;
-  // tout droit devant → on alterne
-  const f = Math.hypot(v.x, v.z) > 3 ? new V3(v.x, 0, v.z).normalize() : fwdH(), rt = new V3(-f.z, 0, f.x), d = point.clone().sub(p), dh = Math.hypot(d.x, d.z) || 1; // par rapport à la course actuelle
-  const lat = d.dot(rt) / dh;
-  if (sling) webHand = '2'; // les deux mains : seulement pour le lance-pierre (départ arrêté, on tire sur les fils)
-  else if (Math.abs(lat) < .22) webHand = webLast === 'R' ? 'L' : 'R'; // pile devant : on alterne
-  else webHand = lat > 0 ? 'R' : 'L';
-  if (webHand !== '2') webLast = webHand;
-  // deux fils : écartés le long de la surface touchée
-  const tg = rt.clone().addScaledVector(n, -rt.dot(n)); if (tg.lengthSq() < .01) tg.set(1, 0, 0); tg.normalize();
-  const gap = webHand === '2' ? Math.min(2.2, .06 * p.distanceTo(point) + .6) : 0;
-  webOffR.copy(tg).multiplyScalar(gap); webOffL.copy(tg).multiplyScalar(-gap);
   splat.position.copy(point).addScaledVector(n, .06);
   splat.lookAt(point.clone().add(n)); splat.rotateZ(Math.random() * Math.PI);
   splat.userData.n = n.clone(); splat.visible = false;
@@ -220,13 +205,10 @@ function webShot(point, n) {
 // la laine est une vraie corde souple : une chaîne de points (intégration de Verlet) tenue à la main et au point
 // d'accroche. Elle a du poids (elle pend quand elle est molle), de l'inertie (elle fouette et traîne derrière
 // la main pendant le balancement) et se tend droite quand on tire dessus. Au départ, elle file en ondulant.
-// deux cordes : la principale (webCore/webInk) et une seconde pour le tir à deux mains
-const web2 = new THREE.Group(), web2Core = new THREE.Mesh(waveGeo(.045), webCore.material), web2Ink = new THREE.Mesh(waveGeo(.064), webInk.material);
-web2.add(web2Core, web2Ink); web2.visible = false; scene.add(web2);
 const mkRope = (core, ink) => { const r = { P: [], O: [], reset: true, meshes: [core, ink] }; for (let i = 0; i <= WEB_SEG; i++) { r.P.push(new V3()); r.O.push(new V3()); } return r; };
-const ROPE1 = mkRope(webCore, webInk), ROPE2 = mkRope(web2Core, web2Ink);
+const ROPE1 = mkRope(webCore, webInk);
 const rT = new V3(), rU = new V3(), rW = new V3(), rD = new V3(), rTmp = new V3(), RUP = new V3(0, 1, 0), RSIDE = new V3(1, 0, 0);
-for (const m of [webCore, webInk, web2Core, web2Ink]) { m.position.set(0, 0, 0); m.frustumCulled = false; }
+for (const m of [webCore, webInk]) { m.position.set(0, 0, 0); m.frustumCulled = false; }
 function webRope(hand, end, restL, dt, rope = ROPE1, taut = 0) {
   const ropeP = rope.P, ropeO = rope.O;
   const N = WEB_SEG, reach = Math.min(1, webAge / .1);
