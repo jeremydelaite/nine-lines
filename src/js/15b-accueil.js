@@ -50,10 +50,10 @@ function accPhase(t) { const k = Math.floor(t / ACCU_PER), s = t - k * ACCU_PER;
 let accCote = 0;
 function updateAccueil(dt) {
   const on = mode === 'menu';
-  accBall.visible = on;
+  accBall.visible = on && menuSub !== 'skins';
   document.getElementById('menu').classList.toggle('chat', on);
   if (!on) return;
-  ACCU.t += dt; ACCU.mimic.t = ACCU.t;
+  ACCU.t += dt; ACCU.mimic.t = ACCU.t; ACCU.mimic.k = menuSub === 'skins' ? 'sit' : 'accueil'; // (skins : assis sans sa pelote, la robe bien visible)
   p.copy(ACCU.p); v.set(0, 0, 0);
   // pelote : position latérale ; elle file vite après le coup puis ralentit (le roulement suit)
   const { s, sgn } = accPhase(ACCU.t), e = 1 - Math.pow(1 - Math.min(1, s / 1.7), 2.4);
@@ -61,6 +61,7 @@ function updateAccueil(dt) {
   const bp = ACCU.p.clone().addScaledVector(ACCU.face, .78).addScaledVector(ACCU.side, accX); bp.y = ACCU.p.y - 1 + ACC_R;
   accBall.position.copy(bp); accBall.rotation.set(0, 0, 0);
   accBall.rotateOnWorldAxis(ACCU.face, -accRoll); // roule sur le toit
+  if (menuSub === 'skins') { p.copy(ACCU.p); return; } // caméra : skinVitrine (15e)
   // caméra : devant lui, un peu plus bas que le titre, elle respire doucement
   const sw = Math.sin(ACCU.t * .22);
   camera.position.copy(ACCU.p).addScaledVector(ACCU.face, 4.6 - .3 * accCote).addScaledVector(ACCU.side, .9 * sw).add(new V3(0, .35, 0));

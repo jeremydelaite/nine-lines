@@ -78,12 +78,13 @@ Le jeu est **jouable du début à la fin** et encore en développement.
 - Le cycle jour et nuit, avec ses lumières et ses sons, et l'heure de départ au choix.
 - Un chat animé : allures, poses en l'air, mimiques, queue et oreilles qui réagissent au mouvement.
 - La course aux 30 anneaux avec chronomètre et meilleur temps, la balade libre et le tutoriel.
-- 18 succès à débloquer : passer dans l'Anneau d'Or du parc, voyager sur le toit du métro, enchaîner 10 balancements…
+- 21 succès à débloquer : passer dans l'Anneau d'Or du parc, faire fuir 50 pigeons, voyager sur le toit d'un bus…
+- 10 skins pour le chat (roux, siamois, calico, chat d'or…), débloqués par des succès.
 - Une interface en français et en anglais.
 
 **Prévu**
 
-- 🐦 De nouveaux **modèles 3D** : véhicules, mobilier de rue.
+- 🐦 De nouveaux **modèles 3D** : camions, camionnettes, motos, métro, mobilier de rue.
 
 Le suivi détaillé est dans [la feuille de route](docs/feuille-de-route.md).
 
@@ -114,6 +115,7 @@ Les fichiers de `src/js/` sont assemblés dans l'ordre de leur numéro et partag
 | `04b` – `04e` | le chat : poses, allures, mimiques, figures |
 | `04p`, `04q` | passants en 3D : données (fichiers générés), et leur animation |
 | `04r`, `04s`, `04t` | pigeons et chiens en 3D : données (fichiers générés), animation des pigeons, animation des chiens |
+| `04u`, `04v` | voitures, taxis et bus en 3D : données (générées par `outils/blender/vehicules.py`), pose et feux |
 | `05`, `06` | anneaux, rendu bande dessinée |
 | `07`, `07b` | bruitages (fichiers générés) |
 | `08` – `09b` | sons et musique, composée en direct par le jeu |
@@ -121,7 +123,7 @@ Les fichiers de `src/js/` sont assemblés dans l'ordre de leur numéro et partag
 | `11`, `12` | interface, clavier et souris |
 | `13` – `13j` | sensations, vitesse, ombres, vie de la ville, métro, chantier, bateaux, feuilles |
 | `14` | boucle du jeu et caméra |
-| `15` – `16` | tutoriel, accueil, banc d'essai, succès, démarrage |
+| `15` – `16` | tutoriel, accueil, banc d'essai, succès, skins (`15e`), démarrage |
 | `outils/` | construction du jeu, conversion du chat et des sons |
 
 Les fichiers d'origine du modèle 3D et des enregistrements ne sont pas dans le dépôt. Ils ne servent qu'à régénérer

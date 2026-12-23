@@ -148,3 +148,12 @@ function updateBirds(dt) {
   }
   PIG_POSE.fin(); PIG_VOL.fin();
 }
+// chants d'oiseaux : on ne les entend que dans le parc, à ses abords, ou près de pigeons (1 tout près, 0 trop loin)
+const CHANTS = { parc: 55, pres: 14, loin: 42 };
+let chantsV = 0, chantsT = 0;
+function oiseauxProches() {
+  if (performance.now() < chantsT) return chantsV; chantsT = performance.now() + 250;
+  const dp = Math.hypot(Math.max(PARK.x0 - p.x, 0, p.x - PARK.x1), Math.max(PARK.z0 - p.z, 0, p.z - PARK.z1)); let k = 1 - dp / CHANTS.parc;
+  for (const fl of flocks) if (fl.st !== 'gone') { const h = fl.home[0]; k = Math.max(k, 1 - (Math.hypot(p.x - h.x, p.y - h.y, p.z - h.z) - CHANTS.pres) / (CHANTS.loin - CHANTS.pres)); }
+  return chantsV = Math.max(0, Math.min(1, k));
+}

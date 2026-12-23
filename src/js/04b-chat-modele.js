@@ -21,6 +21,26 @@ let chatOn = false, chatPretOk; const chatPret = new Promise(r => { chatPretOk =
 // visage animé dans le rendu (le modèle n'a pas d'os utilisables pour ça) : paupières et mâchoire, de 0 à 1.
 // Les repères sont dans la pose d'origine du modèle : yeux en (±.070, .461), bouche en (0, .357), museau vers z = .93
 const cFace = { lid: { value: 0 }, jaw: { value: 0 } };
+// skin choisi (15e) : motif -1 = la texture d'origine ; sinon ses rayures, son fond et ses parties claires prennent les couleurs a, b, c.
+// Coussinets, truffe et bouche (roses) et le tour des yeux gardent leur couleur
+const ROBE = { motif: { value: -1 }, a: { value: new THREE.Color() }, b: { value: new THREE.Color() }, c: { value: new THREE.Color() }, oeil: { value: new THREE.Color() } };
+const ROBE_F = `
+  if (uMotif > -.5) {
+    vec3 tx = sampledDiffuseColor.rgb, q = vBind; float l = dot(tx, vec3(.3, .55, .15)), r = smoothstep(.12, .34, l), cl = smoothstep(.5, .82, l);
+    vec3 f = mix(mix(uSa, uSb, r), uSc, cl);
+    if (uMotif > 1.5) { // calico : grandes taches rousses et noires sur blanc
+      float n1 = sin(q.x * 11. + 1.) + sin(q.z * 8.5 + q.y * 5.) + .5 * sin(q.y * 17. + q.z * 6.), n2 = sin(q.x * 9. - 2.) + sin(q.z * 9.5 + 2.4 - q.y * 6.) + .5 * sin(q.y * 14. - q.x * 13.);
+      vec3 roux = mix(uSb * .72, uSb, r); f = mix(uSc, roux, smoothstep(.15, .22, n1)); f = mix(f, uSa, smoothstep(.55, .62, n2)); f = mix(f, uSc, cl);
+    } else if (uMotif > .5) { // siamois : corps clair, extrémités sombres
+      float pt = smoothstep(.76, .9, q.z) * (1. - smoothstep(.09, .17, length(vec2(q.x, q.y - .41))));
+      pt = max(pt, smoothstep(.53, .6, q.y)); pt = max(pt, 1. - smoothstep(-.52, -.3, q.y)); pt = max(pt, 1. - smoothstep(-.62, -.42, q.z));
+      f = mix(mix(uSb * .9, uSb, r), uSc, cl); f = mix(f, uSa * (.8 + .4 * l), pt);
+    }
+    vec2 e = vec2((abs(q.x) - .070) / .040, (q.y - .4625 - (abs(q.x) - .070) * .35) / .029); float yeux = q.z > .72 ? 1. - smoothstep(1.1, 1.7, dot(e, e)) : 0.;
+    f = mix(f, tx, max(smoothstep(.1, .17, tx.r - tx.g), yeux));
+    f = mix(f, uOeil * min(1.25, tx.g * 1.9), yeux * smoothstep(.03, .1, tx.g - tx.r));
+    diffuseColor.rgb = f * diffuse;
+  }`;
 const FACE_V = `attribute float jawW; attribute vec3 visage; uniform float uJaw; varying vec3 vBind;\n`;
 const FACE_VB = `#include <begin_vertex>\n\tvBind = visage; transformed += jawW * uJaw * vec3(0., -.052, -.02);`;
 const FACE_F = `
@@ -37,7 +57,7 @@ const FACE_F = `
     vec2 e = vec2((ax - .070) / .040, (vBind.y - .4625 - (ax - .070) * .35) / .029);
     if (uLid > .02 && dot(e, e) < 1.) {
       float th = mix(1.05, -.35 - .35 * (1. - e.x * e.x), uLid) - 1.8 * uLid * (1. - uLid) * e.x; // (à mi-clos : le coin intérieur reste haut, regard doux)
-      if (e.y > th) diffuseColor.rgb = mix(vec3(.30, .265, .23), vec3(.17, .145, .12), smoothstep(.2, 1., e.y));
+      if (e.y > th) diffuseColor.rgb = uMotif > -.5 ? mix(uSb, uSa, uMotif > .5 && uMotif < 1.5 ? .8 : .25) * mix(.62, .45, smoothstep(.2, 1., e.y)) : mix(vec3(.30, .265, .23), vec3(.17, .145, .12), smoothstep(.2, 1., e.y));
       if (abs(e.y - th) < .13) diffuseColor.rgb = vec3(.06, .045, .04);
     }
   }`;
@@ -127,9 +147,10 @@ const AISSELLE = { passes: 8, cote: [.1, .15], bas: [-.2, -.1], haut: [-.03, .08
   const CHAT_DESAT = .5;
   mat.onBeforeCompile = sh => {
     sh.uniforms.uPlancher = PELAGE.plancher; sh.uniforms.uTeinte = PELAGE.teinte; sh.uniforms.uLid = cFace.lid; sh.uniforms.uJaw = cFace.jaw;
+    sh.uniforms.uMotif = ROBE.motif; sh.uniforms.uSa = ROBE.a; sh.uniforms.uSb = ROBE.b; sh.uniforms.uSc = ROBE.c; sh.uniforms.uOeil = ROBE.oeil;
     sh.vertexShader = FACE_V + sh.vertexShader.replace('#include <begin_vertex>', FACE_VB);
-    sh.fragmentShader = 'uniform float uLid, uJaw, uPlancher, uTeinte; varying vec3 vBind;\n' + sh.fragmentShader.replace('vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;', PELAGE_F).replace('#include <map_fragment>',
-    '#include <map_fragment>\n  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.3, .55, .15))), ' + CHAT_DESAT.toFixed(2) + ');' + FACE_F); };
+    sh.fragmentShader = 'uniform float uLid, uJaw, uPlancher, uTeinte, uMotif; uniform vec3 uSa, uSb, uSc, uOeil; varying vec3 vBind;\n' + sh.fragmentShader.replace('vec3 outgoingLight = reflectedLight.directDiffuse + reflectedLight.indirectDiffuse + totalEmissiveRadiance;', PELAGE_F).replace('#include <map_fragment>',
+    '#include <map_fragment>' + ROBE_F + '\n  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.3, .55, .15))), uMotif > -.5 ? .1 : ' + CHAT_DESAT.toFixed(2) + ');' + FACE_F); };
   pelage(1);
   const body = new THREE.SkinnedMesh(g, mat);
   // contour encré : la même peau, gonflée le long des normales et vue de dos
@@ -501,7 +522,7 @@ function chatPose(dt, st) {
   // --- surface d'appui : le sol, ou la façade quand il y grimpe / y court
   const onWall = !!(wallN && !grounded && !st.hold && !ledge);
   const roule = rollBig && grounded && T - rollT < .38; if (roule) { cIkW = 0; cAncW = 0; }
-  const surf = mode === 'play' && !sliding && grounded && !st.sitK && flipT <= 0 && spinT <= 0 && !roule; // (les murs ont leur propre système de pattes, plus bas)
+  const surf = mode !== 'menu' && !sliding && grounded && !st.sitK && flipT <= 0 && spinT <= 0 && !roule; // (les murs ont leur propre système de pattes, plus bas)
   const N = onWall ? wallN : Y, P0 = _cc.copy(p).addScaledVector(N, -1).clone(); // plan d'appui (le chat est une sphère de rayon 1)
   const vPl = v.clone().addScaledVector(N, -v.dot(N)), sPl = vPl.length();
   // allure : pas posés (marche, trot) puis galop au-delà de ~10 u/s ; sur une façade où il court, toujours le galop

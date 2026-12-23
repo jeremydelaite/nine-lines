@@ -15,14 +15,14 @@ let toastT = null;
 function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), 1600); }
 
 // menus : accueil (Jouer, Commandes, Options), pause (Reprendre, Recommencer…), fin de course (Rejouer, Continuer…)
-// Succès, Commandes et Options s'ouvrent dans le même panneau, avec un bouton Retour.
+// Succès, Skins, Commandes et Options s'ouvrent dans le même panneau, avec un bouton Retour.
 let menuSub = null, roam = false; // roam : balade libre après une course terminée (Échap ouvre alors la pause)
 function menuButtons(kind) {
   const L = tr(), go = () => { showMenu('play'); lock(); }, fresh = () => { roam = false; resetRun(); go(); };
   const sub = k => () => { menuSub = k; showMenu(mode); };
-  if (kind === 'menu') return [[L.play, fresh, 'first'], [str().title, sub('succ')], [L.controls, sub('keys')], [L.options, sub('opts')]];
-  if (kind === 'pause') return [[L.resume, go, 'first'], [L.restart, () => { fresh(); toast(L.newRun); }], [str().title, sub('succ')], [L.controls, sub('keys')], [L.options, sub('opts')], [L.home, () => showMenu('menu')]];
-  if (kind === 'end') return [[L.again, fresh, 'first'], [L.cont, () => { roam = true; go(); toast(L.freeRoam); }], [str().title, sub('succ')], [L.home, () => showMenu('menu')]];
+  if (kind === 'menu') return [[L.play, fresh, 'first'], [str().title, sub('succ')], [skinTxt().title, sub('skins')], [L.controls, sub('keys')], [L.options, sub('opts')]];
+  if (kind === 'pause') return [[L.resume, go, 'first'], [L.restart, () => { fresh(); toast(L.newRun); }], [str().title, sub('succ')], [skinTxt().title, sub('skins')], [L.controls, sub('keys')], [L.options, sub('opts')], [L.home, () => showMenu('menu')]];
+  if (kind === 'end') return [[L.again, fresh, 'first'], [L.cont, () => { roam = true; go(); toast(L.freeRoam); }], [str().title, sub('succ')], [skinTxt().title, sub('skins')], [L.home, () => showMenu('menu')]];
   return [];
 }
 function showMenu(kind) {
@@ -42,7 +42,7 @@ function showMenu(kind) {
     const b = document.createElement('button'); b.type = 'button'; b.className = 'mb' + (cls ? ' ' + cls : ' alt'); b.textContent = label;
     b.addEventListener('click', () => { audioInit(); fn(); }); nav.appendChild(b);
   });
-  nav.hidden = $('mSub').hidden = !!menuSub; $('pKeys').hidden = menuSub !== 'keys'; $('pOpts').hidden = menuSub !== 'opts'; $('pSucc').hidden = menuSub !== 'succ'; if (menuSub === 'succ') succMenu(); $('back').hidden = !menuSub;
+  nav.hidden = $('mSub').hidden = !!menuSub; $('pKeys').hidden = menuSub !== 'keys'; $('pOpts').hidden = menuSub !== 'opts'; $('pSucc').hidden = menuSub !== 'succ'; if (menuSub === 'succ') succMenu(); $('pSkins').hidden = menuSub !== 'skins'; if (menuSub === 'skins') skinMenu(); $('back').hidden = !menuSub;
   $('back').textContent = L.back;
   $('best').textContent = best ? L.best + fmt(best) : '';
   if (!menuSub) nav.firstChild?.focus({ preventScroll: true });

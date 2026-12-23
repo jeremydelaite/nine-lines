@@ -539,8 +539,9 @@ function frame(now) {
   const dt = figeN ? 1e-4 : raw * timeScale(raw) * BANC.slow; T += dt; bancTick(dt); // ralenti éventuel au sommet d'une figure
   if (mode === 'play') { for (let i = 0; i < 3; i++) step(dt / 3); if (started && got < RINGS) runT += dt; tutoTick(dt); } // course finie : le chrono s'arrête (balade libre)
   else if (mode === 'menu') { step(dt); }
-  updateCamera(dt); bancCamera(); animHero(dt); updateAccueil(dt); updateRues(); updateRings(dt); succTick(dt); updateHook(); updateFx(dt); updateSpeedFx(dt); updateCity(dt); updateLife(dt); updateShadows(); updateBlobs(); if (mode === 'play') figureApex();
+  updateCamera(dt); bancCamera(); if (mode !== 'pause') animHero(dt); updateAccueil(dt); updateRues(); updateRings(dt); succTick(dt); updateHook(); updateFx(dt); updateSpeedFx(dt); updateCity(dt); updateLife(dt); updateShadows(); updateBlobs(); if (mode === 'play') figureApex();
   }
+  skinVitrine(raw);
   sky.position.copy(camera.position);
   const s = v.length();
   postMat.uniforms.spd.value = (RM ? .5 : 1) * Math.min(1, Math.max(0, (s - 22) / 34, dashT / DASH_D * .7));
@@ -566,7 +567,7 @@ function frame(now) {
     // la rumeur de la ville s'entend au sol et s'efface en prenant de la hauteur
     const low = Math.max(.15, 1 - p.y / 160);
     cityG.gain.setTargetAtTime((mode === 'play' ? .5 * low : .15) * (.6 + .4 * dayAmt), ac.currentTime, .4); // la ville est plus calme la nuit
-    if (jourG) jourG.gain.setTargetAtTime((mode === 'play' ? .45 * Math.max(.3, low) : .12) * dayAmt, ac.currentTime, .6);
+    if (jourG) jourG.gain.setTargetAtTime((mode === 'play' ? .45 * Math.max(.3, low) : .12) * dayAmt * oiseauxProches(), ac.currentTime, .6);
     if (nuitG) nuitG.gain.setTargetAtTime((mode === 'play' ? .35 * Math.max(.3, low) : .1) * nightAmt * nightAmt, ac.currentTime, .6);
   }
   $('hRings').textContent = tr().rings + ' ' + got + ' / ' + RINGS;

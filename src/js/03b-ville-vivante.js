@@ -169,13 +169,15 @@ for (const rd of ROADS) for (let k = 0; k < 11; k++) {
 }
 // gabarits : voiture, bus, camion (tirés à part du hasard de la ville : rien d'autre ne change)
 // L longueur, W largeur, H hauteur de la caisse, y0 garde au sol
-const VEH = { car: { L: 4.4, W: 2.3, H: 1.1, y0: .3 }, taxi: { L: 4.6, W: 2.3, H: 1.1, y0: .3 }, van: { L: 5.6, W: 2.4, H: 2.3, y0: .4 }, moto: { L: 2.1, W: .8, H: .9, y0: .35 },
-  bus: { L: 11, W: 2.8, H: 3.2, y0: .35 }, truck: { L: 9.5, W: 2.7, H: 3.3, y0: .45 } };
+// (capot : hauteur du capot ; toit : hauteur du toit, et où il commence et finit)
+const VEH = { citadine: { L: 4.8, W: 2.3, H: 1.1, y0: .3, capot: 1.2, toit: [2.15, -1.85, .5] }, berline: { L: 5.6, W: 2.3, H: 1.1, y0: .3, capot: 1.2, toit: [2.1, -1.55, .8] }, van: { L: 5.6, W: 2.4, H: 2.3, y0: .4 }, moto: { L: 2.1, W: .8, H: .9, y0: .35 },
+  bus: { L: 12.6, W: 2.9, H: 3.4, y0: .35 }, truck: { L: 9.5, W: 2.7, H: 3.3, y0: .45 } };
 const TAXI_C = new THREE.Color('#ffd23f'), VAN_C = [new THREE.Color('#f2efe8'), new THREE.Color('#3a6ad8'), new THREE.Color('#e0533d')];
 const BUS_C = new THREE.Color('#e0533d'), TRUCK_C = [new THREE.Color('#f2e6ff'), new THREE.Color('#5ff6ff'), new THREE.Color('#ff8a3d')];
 cars.forEach((cr, i) => {
   const h = (i * 7919 + 13) % 100;
-  cr.kind = h < 8 ? 'bus' : h < 15 ? 'truck' : h < 25 ? 'van' : h < 40 ? 'taxi' : h < 49 ? 'moto' : 'car'; cr.dim = VEH[cr.kind];
+  cr.kind = h < 8 ? 'bus' : h < 15 ? 'truck' : h < 25 ? 'van' : h < 40 ? 'taxi' : h < 49 ? 'moto' : 'car';
+  cr.modele = cr.kind === 'car' ? (i % 5 < 3 ? 'citadine' : 'berline') : cr.kind === 'taxi' || cr.kind === 'bus' ? cr.kind : null; cr.dim = VEH[cr.modele === 'taxi' ? 'berline' : cr.modele || cr.kind];
   if (cr.kind === 'taxi') cr.c = TAXI_C;
   if (cr.kind === 'van') { cr.c = VAN_C[i % 3]; cr.sp = Math.min(cr.sp, 15); }
   if (cr.kind === 'moto') cr.sp *= 1.15;
@@ -184,19 +186,19 @@ cars.forEach((cr, i) => {
 });
 const carBody = inst(new THREE.BoxGeometry(1, 1, 1), toon(0xffffff), cars.length, 1);
 const carTop = inst(new THREE.BoxGeometry(1, 1, 1), toon(0x2a2250), cars.length);
-// roues (4 par véhicule, 2 pour une moto), enseigne lumineuse des taxis, pilote des motos
+// roues (4 par véhicule, 2 pour une moto)
 const carWheel = inst(new THREE.CylinderGeometry(.4, .4, .3, 10), toon(0x1a1622), cars.length * 4, 1.15);
-const carSign = inst(new THREE.BoxGeometry(.9, .28, .4), new THREE.MeshBasicMaterial({ color: 0xfff2a8 }), cars.length, 1.2);
 const WQ = new THREE.Quaternion(), WQ2 = new THREE.Quaternion(), ZAXW = new V3(0, 0, 1);
 const carLight = inst(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff }), cars.length * 2);
 const HEAD = new THREE.Color('#fff2a8'), TAIL = new THREE.Color('#ff3a4a');
-const vS = new V3(), bodyS = new V3(2.3, 1.1, 4.4), topS = new V3(2, .9, 2.3), lightS = new V3(1.9, .3, .15);
+const vS = new V3(), lightS = new V3(1.9, .3, .15);
 // le contour noir de la carrosserie est un peu plus grand (épaisseur fixe, pas proportionnelle)
 carBody.set = (i, pos, q, s, c) => {
   M4.compose(pos, q, s); carBody.m.setMatrixAt(i, M4); carBody.m.setColorAt(i, c);
   M4.compose(pos, q, SC.copy(s).addScalar(.25)); carBody.o.setMatrixAt(i, M4);
 };
 function updateCars(dt) {
+  vehiculesDebut();
   cars.forEach((cr, i) => {
     cr.s += cr.d * cr.sp * dt * (cr.go ?? 1); // go : freinage quand le héros est devant (13e-ville-reagit.js)
     if (cr.s > RL || cr.s < -RL) { cr.d = -cr.d; cr.s = Math.max(-RL, Math.min(RL, cr.s)); } // demi-tour au bout de l'île
@@ -206,19 +208,11 @@ function updateCars(dt) {
     const fwd = SC.set(0, 0, 1).applyQuaternion(QT).clone();
     if (along === 'z') PO.set(cr.rd.c - lane, 0, cr.s); else PO.set(cr.s, 0, cr.rd.c + lane);
     const base = PO.clone();
-    if (k === 'car') {
-      carBody.set(i, PO.setY(.85), QT, bodyS, cr.c);
-      carTop.set(i, PO.set(base.x - fwd.x * .3, 1.85, base.z - fwd.z * .3), QT, topS);
-    } else if (k === 'bus') { // long, haut, une bande de vitres sombres tout du long
-      carBody.set(i, PO.set(base.x, D.y0 + D.H / 2, base.z), QT, vS.set(D.W, D.H, D.L), cr.c);
-      carTop.set(i, PO.set(base.x + fwd.x * .2, D.y0 + D.H * .68, base.z + fwd.z * .2), QT, vS.set(D.W + .06, D.H * .3, D.L - 1.2));
-    } else if (k === 'truck') { // camion : grande remorque à l'arrière, cabine sombre à l'avant
+    cr.x = base.x; cr.z = base.z; cr.q = (cr.q || new THREE.Quaternion()).copy(QT); // (13d s'en sert pour les ombres)
+    if (cr.modele) { vehiculePose(cr, base, QT, dt); return; } // modèle 3D (04v)
+    if (k === 'truck') { // camion : grande remorque à l'arrière, cabine sombre à l'avant
       carBody.set(i, PO.set(base.x - fwd.x * 1.3, D.y0 + D.H / 2, base.z - fwd.z * 1.3), QT, vS.set(D.W, D.H, D.L - 2.6), cr.c);
       carTop.set(i, PO.set(base.x + fwd.x * (D.L / 2 - 1.25), D.y0 + 1.15, base.z + fwd.z * (D.L / 2 - 1.25)), QT, vS.set(D.W - .1, 2.3, 2.4));
-    }
-    else if (k === 'taxi') {
-      carBody.set(i, PO.setY(.85), QT, bodyS, cr.c);
-      carTop.set(i, PO.set(base.x - fwd.x * .3, 1.85, base.z - fwd.z * .3), QT, topS);
     }
     else if (k === 'van') { // camionnette : caisse haute, pare-brise sombre à l'avant
       carBody.set(i, PO.set(base.x, D.y0 + D.H / 2, base.z), QT, vS.set(D.W, D.H, D.L), cr.c);
@@ -228,21 +222,20 @@ function updateCars(dt) {
       carBody.set(i, PO.set(base.x, .75, base.z), QT, vS.set(.55, .5, 1.7), cr.c);
       carTop.set(i, PO.set(base.x - fwd.x * .15, 1.45, base.z - fwd.z * .15), QT, vS.set(.6, .9, .55));
     }
-    carSign.set(i, PO.set(base.x - fwd.x * .3, 2.45, base.z - fwd.z * .3), QT, k === 'taxi' ? SC.set(1, 1, 1) : SC.set(0, 0, 0));
     // roues : elles tournent avec la distance parcourue
     const rot = cr.s * cr.d / .4, isM = k === 'moto', wr = isM ? .85 : 1;
     WQ.copy(QT).multiply(WQ2.setFromAxisAngle(ZAXW, Math.PI / 2)).multiply(QL.setFromAxisAngle(Y, rot));
-    const ax2 = D.L / 2 - (isM ? .35 : k === 'bus' || k === 'truck' ? 1.6 : .95), lw = isM ? 0 : D.W / 2 - .05;
+    const ax2 = D.L / 2 - (isM ? .35 : k === 'truck' ? 1.6 : .95), lw = isM ? 0 : D.W / 2 - .05;
     const rx = -fwd.z, rz = fwd.x; let w = 0;
     for (const a of [1, -1]) for (const sd of (isM ? [0, 0] : [1, -1])) {
       const sc = isM && w % 2 ? SC.set(0, 0, 0) : SC.set(wr, isM ? .5 : 1, wr);
       carWheel.set(i * 4 + w++, PO.set(base.x + fwd.x * ax2 * a + rx * lw * sd, .4 * wr, base.z + fwd.z * ax2 * a + rz * lw * sd), WQ, sc);
     }
-    const hl = D.L / 2 + .05, ly = k === 'car' || k === 'taxi' ? .9 : k === 'moto' ? .95 : D.y0 + .55;
+    const hl = D.L / 2 + .05, ly = k === 'moto' ? .95 : D.y0 + .55;
     carLight.set(i * 2, PO.set(base.x + fwd.x * hl, ly, base.z + fwd.z * hl), QT, lightS, HEAD);
     carLight.set(i * 2 + 1, PO.set(base.x - fwd.x * hl, ly, base.z - fwd.z * hl), QT, lightS, TAIL);
   });
-  carBody.done(); carTop.done(); carLight.done(); carWheel.done(); carSign.done();
+  vehiculesFin(); carBody.done(); carTop.done(); carLight.done(); carWheel.done();
 }
 
 // ===== piétons =====
@@ -324,7 +317,7 @@ function updatePeds(dt) {
     pd.watch = (pd.watch || 0) + ((see ? 1 : 0) - (pd.watch || 0)) * Math.min(1, dt * (see ? 4 : 1.5));
     // le chat se promène tout près, tranquille : certains sortent leur téléphone et le prennent en photo
     if (pd.photoT > 0) { pd.photoT = Math.max(0, pd.photoT - dt); if (pd.fallT || dh > 22) pd.photoT = Math.min(pd.photoT, .25); }
-    else if (mode === 'play' && !pd.fallT && p.y < 4 && dh < 13 && dh > 2.5 && hsCat < 9 && Math.random() < dt * .45) { pd.photoD = pd.photoT = 3 + Math.random() * 2.5; }
+    else if (mode === 'play' && !pd.fallT && p.y < 4 && dh < 13 && dh > 2.5 && hsCat < 9 && Math.random() < dt * .45) { pd.photoD = pd.photoT = 3 + Math.random() * 2.5; succPlus('photo', 1); }
     const pk = pd.photoT > 0 ? Math.min(1, (pd.photoD - pd.photoT) * 4, pd.photoT * 4) : 0;
     // il fonce droit sur eux : on fait un bond de côté, les bras en l'air
     const dodge = mode === 'play' && !pd.fallT && p.y < 4 && hsCat > 22 && dh < 8 + hsCat * .12 && (dx * v.x + dz * v.z) < 0 && Math.abs(dx * v.z - dz * v.x) < 3 * hsCat; // (seulement si le chat passe vraiment près)

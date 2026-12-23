@@ -61,6 +61,7 @@ function updateDogs(dt) {
     g.yaw += Math.max(-7 * dt, Math.min(7 * dt, angleVers(g.yaw, cap) * Math.min(1, dt * 8)));
     g.go += (Math.min(1, g.vit / (R.trot * .55)) - g.go) * Math.min(1, dt * 9); g.tr += ((g.vit > R.trot ? 1 : 0) - g.tr) * Math.min(1, dt * 5);
     g.ph = (g.ph + g.vit * dt * (.62 - .12 * g.tr) / (2 * R.amp * g.s * Math.max(.35, g.go))) % 1; // les pattes avancent d'autant que le corps : elles ne glissent pas
+    if (voit && dh < 6 && !g.salue) { g.salue = true; succPlus('chiens', 1); }
     // le chat est là : il le suit de la tête, sautille et aboie
     g.bk += ((voit ? 1 : 0) - g.bk) * Math.min(1, dt * 5);
     if (voit && (g.barkT -= dt) < 0) { g.barkT = 1.1 + Math.random() * 1.4; g.hop = .3; if (dh < CHIEN.vu) sfx.bark(Math.hypot(g.x - cp.x, g.z - cp.z)); if (Math.random() < .2) popAtHero('OUAF!', 'pk'); }

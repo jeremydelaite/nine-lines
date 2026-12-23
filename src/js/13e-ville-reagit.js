@@ -30,7 +30,7 @@ function parkMover(b) { b.on = false; b.vel.set(0, 0, 0); b.ctr.set(0, -900, 0);
 
 // --- voitures et passants : un petit groupe de boîtes recyclées, posées sur ceux qui sont près du héros
 const CAR_POOL = [], PED_POOL = [];
-for (let i = 0; i < 28; i++) {
+for (let i = 0; i < 48; i++) {
   const b = mover(1.15, 1.15, 2.2);
   b.hit = (vin) => { const cr = b.car; if (!cr) return; if (vin > 18) { cr.cur = 0; cr.stopT = T + 2.5; honk(0, true); } };
   CAR_POOL.push(b);
@@ -154,9 +154,14 @@ function updateTraffic(dt) {
     cr.near = T; // boîte solide : la même tant que la voiture reste proche (sinon on tomberait du toit)
     let b = cr.box;
     if (!b) { b = CAR_POOL.find(o => !o.car); if (b) { b.car = cr; cr.box = b; b.on = false; } }
-    if (b) { const along = cr.rd.ax === 'z', D = cr.dim, hh = cr.kind === "car" || cr.kind === "taxi" ? 1.15 : (D.y0 + D.H) / 2; placeMover(b, cTmp.x, hh, cTmp.z, dt, along ? D.W / 2 : D.L / 2, hh, along ? D.L / 2 : D.W / 2); }
+    const along = cr.rd.ax === 'z', D = cr.dim;
+    if (b) { const hh = D.capot ? D.capot / 2 : (D.y0 + D.H) / 2; placeMover(b, cTmp.x, hh, cTmp.z, dt, along ? D.W / 2 : D.L / 2, hh, along ? D.L / 2 : D.W / 2); }
+    if (D.toit) { // l'habitacle a sa boîte : on se pose sur le capot, le toit ou le coffre
+      let c = cr.box2; if (!c) { c = CAR_POOL.find(o => !o.car); if (c) { c.car = cr; cr.box2 = c; c.on = false; } }
+      if (c) { const [h, a, e] = D.toit, m = (a + e) / 2, l = (e - a) / 2; placeMover(c, cTmp.x + fx * m, h / 2, cTmp.z + fz * m, dt, along ? .92 : l, h / 2, along ? l : .92); }
+    }
   }
-  for (const b of CAR_POOL) if (b.car && b.car.near !== T) { b.car.box = null; b.car = null; parkMover(b); }
+  for (const b of CAR_POOL) if (b.car && b.car.near !== T) { b.car.box = b.car.box2 = null; b.car = null; parkMover(b); }
   // passants proches
   for (const pd of peds) {
     if (pd.x === undefined || Math.abs(p.x - pd.x) > 40 || Math.abs(p.z - pd.z) > 40) continue;

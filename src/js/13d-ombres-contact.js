@@ -58,8 +58,7 @@ let blobHeroChk = 0, blobHeroHit = null, blobB = null; // blobB : tout B sauf le
 function updateBlobs() {
   blobU.op.value = .22 + .2 * dayAmt;
   for (let i = 0; i < cars.length; i++) {
-    carBody.m.getMatrixAt(i, bM); bM.decompose(bP, bQ, bS);
-    bP.y = .05; bS.set(bS.x * 1.5 + .6, 1, bS.z * 1.25 + .6); bM.compose(bP, bQ, bS); blobCars.setMatrixAt(i, bM);
+    const cr = cars[i], D = cr.dim; if (!cr.q) continue; bP.set(cr.x, .05, cr.z); bS.set(D.W * 1.5 + .6, 1, D.L * 1.25 + .6); bM.compose(bP, cr.q, bS); blobCars.setMatrixAt(i, bM);
   }
   blobCars.instanceMatrix.needsUpdate = true;
   for (let i = 0; i < peds.length; i++) {
