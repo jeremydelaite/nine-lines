@@ -1,8 +1,6 @@
 <div align="center">
 
-<img src="docs/images/icone.svg" width="128" alt="Icône du jeu : le chat tient un fil de laine dans sa gueule">
-
-# Nine Lines
+<h1><img src="docs/images/logo.svg" width="640" alt="Nine Lines"></h1>
 
 **Un chat, une pelote de laine et toute une ville à traverser sans toucher le sol.**
 
@@ -11,6 +9,8 @@ Jeu d'action 3D dans le navigateur, au style bande dessinée.
 ### [▶ Jouer maintenant](https://jeremydelaite.github.io/nine-lines/)
 
 *Sur ordinateur, avec un clavier et une souris.*
+
+[Nouveautés et correctifs](docs/nouveautes.md) · [Feuille de route](docs/feuille-de-route.md)
 
 ![Le chat se balance au bout de sa laine au-dessus de la ville, au crépuscule](docs/images/balancement-crepuscule.jpg)
 
@@ -28,12 +28,18 @@ possible, ou simplement te balader.
 
 | | |
 |---|---|
-| ![Le chat bondit, pattes écartées, après avoir lâché la laine](docs/images/lacher-parfait.jpg) | ![Le chat galope sur une avenue](docs/images/galop.jpg) |
-| **Lâcher parfait** : au bon moment, il s'ouvre en étoile | **Au sol** : marche, trot, galop et sprint |
-| ![Le chat grimpe le long d'une façade](docs/images/grimpe.jpg) | ![Le chat assis sur un toit, la nuit, face aux immeubles éclairés](docs/images/toits-la-nuit.jpg) |
-| **Aux murs** : grimper, courir, rebondir | **Jour et nuit** : un cycle complet en 8 minutes |
+| ![Le chat s'envole au-dessus des toits après avoir lâché la laine](docs/images/envol.jpg) | ![Le chat grimpe le long d'une façade](docs/images/grimpe.jpg) |
+| **Dans les airs** : lâcher la laine, planer, enchaîner saltos et vrilles | **Aux murs** : grimper, courir, rebondir |
+| ![Le chat assis sur le toit d'un taxi jaune, dans une rue animée](docs/images/taxi.jpg) | ![Au parc, un passant lève les bras et un labrador noir regarde passer le chat](docs/images/parc.jpg) |
+| **En ville** : voyager sur le toit d'un taxi ou d'un bus | **Au parc** : des passants, des labradors et des corgis |
+| ![Des pigeons s'envolent devant le chat qui galope](docs/images/pigeons.jpg) | ![Le chat assis sur un toit, la nuit, face aux immeubles éclairés](docs/images/toits-la-nuit.jpg) |
+| **Les pigeons** : à faire fuir par dizaines | **Jour et nuit** : un cycle complet en 8 minutes |
 | ![Le chat fait sa toilette sur un passage piéton](docs/images/toilette.jpg) | ![L'écran d'accueil : le chat joue avec sa pelote](docs/images/accueil.jpg) |
 | **Vie de chat** : toilette, sieste, pétrissage | **Accueil** : il joue avec sa pelote |
+
+![Neuf pelages, du tigré au rose, et un dixième caché](docs/images/skins.jpg)
+
+**Les skins** : 10 pelages, débloqués avec des succès, dont un secret.
 
 *Images prises dans le jeu, avec la caméra rapprochée.*
 
@@ -74,19 +80,19 @@ Le jeu est **jouable du début à la fin** et encore en développement.
 **Déjà là**
 
 - Les déplacements : balancement, coup de laine, escalade, course sur les murs, glissade, saltos et vrilles.
-- Une ville sur une île : métro aérien, circulation, passants, parc, chantier avec grue, bateaux, dirigeable.
+- Une ville sur une île : métro aérien, voitures, taxis et bus, passants, chiens, pigeons, parc, chantier avec grue, bateaux, dirigeable.
 - Le cycle jour et nuit, avec ses lumières et ses sons, et l'heure de départ au choix.
 - Un chat animé : allures, poses en l'air, mimiques, queue et oreilles qui réagissent au mouvement.
 - La course aux 30 anneaux avec chronomètre et meilleur temps, la balade libre et le tutoriel.
 - 21 succès à débloquer : passer dans l'Anneau d'Or du parc, faire fuir 50 pigeons, voyager sur le toit d'un bus…
-- 10 skins pour le chat (roux, siamois, calico, chat d'or…), débloqués par des succès.
+- 10 skins pour le chat (roux, siamois, calico…), débloqués par des succès, dont un secret.
 - Une interface en français et en anglais.
 
 **Prévu**
 
-- 🐦 De nouveaux **modèles 3D** : camions, camionnettes, motos, métro, mobilier de rue.
+- 🚚 De nouveaux **modèles 3D** : camions, camionnettes, motos, métro, mobilier de rue.
 
-Le suivi détaillé est dans [la feuille de route](docs/feuille-de-route.md).
+Le suivi détaillé est dans [la feuille de route](docs/feuille-de-route.md), et tout ce qui a changé dans [les nouveautés](docs/nouveautes.md).
 
 ## Modifier le jeu
 

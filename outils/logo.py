@@ -39,3 +39,6 @@ svg = f'''<svg id="logoSrc" width="0" height="0" aria-hidden="true" style="posit
 </g></symbol></svg>'''
 sortie = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'src', 'logo.svg')
 io.open(sortie, 'w', encoding='utf-8', newline='\n').write(svg.replace('\n', '') + '\n'); print('src/logo.svg', len(svg), 'octets')
+# la même chose en image autonome, pour la page GitHub
+seul = svg.replace(' id="logoSrc"', ' xmlns="http://www.w3.org/2000/svg"').replace('width="0" height="0" aria-hidden="true" style="position:absolute"', 'viewBox="0 0 838 220" width="838" height="220"').replace('</symbol></svg>', '</symbol><use href="#logo"/></svg>')
+io.open(os.path.join(os.path.dirname(sortie), '..', 'docs', 'images', 'logo.svg'), 'w', encoding='utf-8', newline='\n').write(seul.replace('\n', '') + '\n')

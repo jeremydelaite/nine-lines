@@ -1,0 +1,55 @@
+# Nouveautés et correctifs
+
+Ce qui a changé dans [Nine Lines](https://jeremydelaite.github.io/nine-lines/), du plus récent au plus ancien.
+La version en ligne est toujours la dernière.
+
+[← Retour à la présentation](../README.md)
+
+## 23 décembre 2026
+
+![Le chat assis sur le toit d'un taxi](images/taxi.jpg)
+
+### Nouveau
+
+- **Skins** : 10 pelages pour le chat, débloqués par des succès. L'un d'eux est secret : il faut réussir tous les autres
+  succès pour le découvrir.
+- **Voitures, taxis et bus en 3D**, avec des feux et des roues animés. Le chat peut se poser sur le capot, le toit ou le
+  coffre et se laisser conduire.
+- **Passants, pigeons et chiens en 3D** : six passants différents dans les rues, sur les toits et au parc ; des pigeons
+  qui picorent, s'envolent et reviennent ; des labradors et des corgis.
+- **Succès de rencontres** : faire fuir des pigeons, croiser des chiens, se faire prendre en photo, voyager en taxi et en
+  bus.
+- **Nouveau logo**, dessiné à la main : oreilles de chat, rayures tigrées et fil de laine.
+
+### Amélioré
+
+- La ville est beaucoup plus peuplée, et les passants se contournent.
+- Contre un immeuble, il suffit d'avancer pour grimper.
+- La page des commandes est classée par situation, avec des textes plus courts.
+- Les oiseaux ne s'entendent plus que près des pigeons ou du parc.
+- « Terreur des toits » demande 200 pigeons au lieu de 300.
+- Les succès « Le bon moment », « Toupie » et « Chef de chantier » ont été retirés.
+
+### Corrigé
+
+- Les pattes du chat ne s'enfoncent plus dans le sol en pause et à la fin de la course.
+- Les passants ne traversent plus les façades et restent sur le trottoir.
+- Plus de pan noir au bord des murs vus de très près.
+- Plus de pli de peau derrière le coude du chat.
+
+## 22 décembre 2026
+
+![Le chat se balance au crépuscule](images/balancement-crepuscule.jpg)
+
+### Nouveau
+
+- **Première version publique** de Nine Lines, jouable dans le navigateur.
+- **Succès** : des exploits à débloquer, avec un carton à l'écran et une page dans le menu.
+- **Heure de départ au choix** : aube, jour, soir ou nuit.
+- Une icône pour le jeu.
+
+### Amélioré
+
+- Démarche du chat refaite : les pattes avant se posent à plat, sous l'épaule, et vont chercher plus loin devant.
+- Page plus légère à charger : 2,5 Mo au lieu de 4,3 Mo.
+- Panneau des options plus compact.
