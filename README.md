@@ -30,7 +30,7 @@ possible, ou simplement te balader.
 |---|---|
 | ![Le chat s'envole au-dessus des toits après avoir lâché la laine](docs/images/envol.jpg) | ![Le chat grimpe le long d'une façade](docs/images/grimpe.jpg) |
 | **Dans les airs** : lâcher la laine, planer, enchaîner saltos et vrilles | **Aux murs** : grimper, courir, rebondir |
-| ![Le chat assis sur le toit d'un taxi jaune, dans une rue animée](docs/images/taxi.jpg) | ![Au parc, un passant lève les bras et un labrador noir regarde passer le chat](docs/images/parc.jpg) |
+| ![Le chat debout sur le toit d'un taxi jaune, face à la mer](docs/images/taxi.jpg) | ![Au parc, un passant lève les bras et un labrador noir regarde passer le chat](docs/images/parc.jpg) |
 | **En ville** : voyager sur le toit d'un taxi ou d'un bus | **Au parc** : des passants, des labradors et des corgis |
 | ![Des pigeons s'envolent devant le chat qui galope](docs/images/pigeons.jpg) | ![Le chat assis sur un toit, la nuit, face aux immeubles éclairés](docs/images/toits-la-nuit.jpg) |
 | **Les pigeons** : à faire fuir par dizaines | **Jour et nuit** : un cycle complet en 8 minutes |

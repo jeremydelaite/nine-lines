@@ -20,21 +20,25 @@ function chatVisage(dt, st) {
 }
 // assis comme un vrai chat : la croupe au sol, le talon et le pied à plat sous lui, le genou relevé contre le flanc, le dos en pente.
 // hanche : hauteur de l'articulation ; talon, pied : [écart, hauteur, devant] ; k : 0 debout, 1 assis
-const ASSIS = { hanche: .17, talon: [.16, .06, .06], pied: [.17, 0, .26], dos: .45, tasse: .45, ventre: .35, avance: .1 }; // avance : le corps vient au-dessus des pattes avant ; tasse : le dos se tasse (part de la longueur entre bassin et épaules), sinon il s'assoit trop couché ; ventre : part de la peau du ventre qui suit le corps au lieu des pattes avant
+const ASSIS = { hanche: .17, talon: [.16, .06, .06], pied: [.17, 0, .26], tasse: .3, ventre: .35, avance: .05, tendu: .93,
+  dos: { spine1: .25, spine_03: .25, chest: .15 }, cou: { neck_01: .35, neck1: .3, head: .35 },
+  queue: [[.2, .08, -.4], [.36, .06, -.26], [.4, .06, -.04], [.36, .06, .16], [.24, .06, .34]] }; // tendu : pattes avant droites, c'est ce qui monte les épaules ; dos : il s'arrondit (rad) ; cou : qui redresse la tête (parts) ; queue : son chemin au sol, de la croupe aux pattes avant [gauche, haut, devant]
+// avance : le corps vient au-dessus des pattes avant ; tasse : le dos se tasse (part de la longueur entre bassin et épaules), sinon il s'assoit trop couché ; ventre : part de la peau du ventre qui suit le corps au lieu des pattes avant
 const DEBOUT = []; // debout, où sont le pied, le talon et le genou arrière (depuis le chat) : il s'assoit en partant de là, et y revient
 function noteDebout() { const W = n => chatBones[n].getWorldPosition(new V3()).sub(p); for (let i = 2; i < 4; i++) DEBOUT[i - 2] = [CF[i], 'rearHorselink.' + (i === 2 ? 'L' : 'R'), CF_LWR[i], CF_UPR[i]].map(W); }
 const DOS = {}; // longueurs du dos au repos
 function dosTasse(k) { for (const n of ['spine_03', 'chest']) { const b = chatBones[n]; b.position.copy(DOS[n] || (DOS[n] = b.position.clone())).multiplyScalar(1 - ASSIS.tasse * k); } }
 function chatAssis(k, buste) { // buste : ce que fait le haut du corps, avant de poser les pattes arrière
   if (k < .01) return; const B = chatBones, g = p.y - 1, W = n => B[n].getWorldPosition(new V3());
-  dosTasse(k); hero.updateMatrixWorld(true);
+  dosTasse(k); let rond = 0; for (const n in ASSIS.dos) { B[n].rotateX(ASSIS.dos[n] * k); rond += ASSIS.dos[n] * k; } hero.updateMatrixWorld(true);
   const mid = (a, b) => W(a).add(W(b)).multiplyScalar(.5), E = mid(CF_UPR[0], CF_UPR[1]), H = mid(CF_UPR[2], CF_UPR[3]);
   const F = E.clone().sub(H).setY(0).normalize(), S = new V3(F.z, 0, -F.x); // l'avant et la gauche du corps
   // il bascule autour des épaules jusqu'à ce que la croupe touche le sol
+  { const a_ = W(CF_UPR[0]), b_ = W(CF_LWR[0]), c_ = W(CF[0]), haut = g + (cHome[0].y - CHAT_MODELE.ymin) * CHAT_S + ASSIS.tendu * (a_.distanceTo(b_) + b_.distanceTo(c_)), dy = (haut - E.y) * k; hero.position.y += dy; E.y += dy; H.y += dy; } // les épaules montent : pattes avant droites
   const R = Math.hypot(E.y - H.y, E.clone().sub(H).dot(F)), as = y => Math.asin(Math.min(.95, Math.max(-.95, y / R))), h0 = k < 1 && DEBOUT[0] ? DEBOUT[0][3].y + 1 : ASSIS.hanche, a = as(E.y - g - h0 - (ASSIS.hanche - h0) * k) - as(E.y - H.y); // (la croupe descend de sa hauteur debout jusqu'au sol)
   chatIn.quaternion.premultiply(_pq.setFromAxisAngle(CAT_PITCH_AX, -a)); hero.updateMatrixWorld(true);
-  hero.position.add(E.sub(mid(CF_UPR[0], CF_UPR[1]))).addScaledVector(F, buste ? 0 : ASSIS.avance * k); // (les épaules restent à leur hauteur ; à l'accueil il n'avance pas : la pelote est juste devant)
-  B.spine_03.rotateX(a * ASSIS.dos); B.neck_01.rotateX(a * (1 - ASSIS.dos)); if (buste) buste(); hero.updateMatrixWorld(true);
+  hero.position.add(E.sub(mid(CF_UPR[0], CF_UPR[1]))).addScaledVector(F, buste ? 0 : ASSIS.avance * k); // (autour des épaules ; à l'accueil il n'avance pas : la pelote est juste devant)
+  for (const n in ASSIS.cou) B[n].rotateX((a - rond) * ASSIS.cou[n]); if (buste) buste(); hero.updateMatrixWorld(true);
   for (let i = 2; i < 4; i++) {
     const c = i === 2 ? 1 : -1, cote = i === 2 ? 'L' : 'R', hk = B['rearHorselink.' + cote], ft = B[CF[i]], fh = (cHome[i].y - CHAT_MODELE.ymin) * CHAT_S;
     const lieu = ([l, h, d], y) => p.clone().addScaledVector(S, l * c).addScaledVector(F, d).setY(g + y + h);
@@ -171,11 +175,11 @@ function queueSol(i, os, dir) {
   const m = Math.min(.95, y), h = Math.hypot(dir.x, dir.z), k = Math.sqrt(1 - Math.min(1, m * m));
   if (h < .05) dir.set(-catHead.x * k, m, -catHead.z * k); else dir.set(dir.x / h * k, m, dir.z / h * k);
 }
-// la direction d'un os de la queue pendant la sieste : vers l'étape suivante du chemin, depuis là où il est vraiment
+// la direction d'un os de la queue pendant la sieste, ou assis : vers l'étape suivante du chemin, depuis là où il est vraiment
 function queueBoule(i, os, dir) {
-  if (MIM.dort < .01) return; const e = BOULE.queue[Math.min(i, BOULE.queue.length - 1)], F = catHead, o = os.getWorldPosition(new V3());
+  const as = grounded ? cSmooth(Math.min(1, sitS)) : 0; if (MIM.dort < .01 && as < .01) return; const Q = MIM.dort < .01 ? ASSIS.queue : BOULE.queue, e = Q[Math.min(i, Q.length - 1)], F = catHead, o = os.getWorldPosition(new V3());
   const t = p.clone().addScaledVector(new V3(F.z, 0, -F.x), e[0]).addScaledVector(F, e[2]).setY(p.y - 1 + e[1]).sub(o).normalize();
-  dir.lerp(t, cSmooth(Math.min(1, MIM.dort * 1.03))).normalize();
+  dir.lerp(t, Math.max(as, cSmooth(Math.min(1, MIM.dort * 1.03)))).normalize();
 }
 // ---- écran d'accueil : assis, il joue avec sa pelote. La jambe reste tendue et part de l'épaule : la patte passe à l'extérieur de la
 // pelote, la tapote par le côté, coussinets contre la laine, puis la pousse vers l'autre patte et se repose.

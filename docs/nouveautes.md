@@ -7,7 +7,7 @@ La version en ligne est toujours la dernière.
 
 ## 23 décembre 2026
 
-![Le chat assis sur le toit d'un taxi](images/taxi.jpg)
+![Le chat debout sur le toit d'un taxi](images/taxi.jpg)
 
 ### Nouveau
 
@@ -23,6 +23,7 @@ La version en ligne est toujours la dernière.
 
 ### Amélioré
 
+- Le chat s'assoit comme un vrai chat : pattes avant droites, dos arrondi, queue enroulée autour de lui.
 - La ville est beaucoup plus peuplée, et les passants se contournent.
 - Contre un immeuble, il suffit d'avancer pour grimper.
 - La page des commandes est classée par situation, avec des textes plus courts.
