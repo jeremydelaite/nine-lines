@@ -136,6 +136,7 @@ const PROMENEURS = { n: 70, rayon: 5 };
     if (Math.hypot(x - PARK.cx, z - PARK.cz) < 40 || L.some(o => Math.hypot(o.x - x, o.z - z) < 7) || B.some(b => b.min.y < 3 && x > b.min.x - 1 && x < b.max.x + 1 && z > b.min.z - 1 && z < b.max.z + 1)) continue;
     L.push({ x, y: 0, z, ph: r() * 6, a: r() * 6, parc: true });
   }
+  for (let k = 0; k < 6; k++) { const a = k * 1.047 + .3 * Math.sin(k * 7), x = SQUARE.x + Math.cos(a) * 4.15, z = SQUARE.z + Math.sin(a) * 4.15; L.push({ x, y: .6, z, ph: k, a: a + Math.PI / 2 * (k % 2 * 2 - 1) * .2 + (k % 3 ? 0 : 3.1), fixe: true }); } // et quelques-uns sur les marches de Miaou Square
   RP.folk.push(...L);
 }
 // les six modèles, dans l'ordre des types (PED_T)
@@ -176,7 +177,7 @@ function passantPose(pd, M, dt, o) { // o : go, wk, pk, dk, course, lie, dx, dy,
 const TOIT = { rayon: 1.5, vite: 1.15, vu: 28, loin: 330 }; // rayon : autour de leur place (plus loin, il y a les objets du toit)
 RP.folk.forEach((f, i) => {
   const M = PASSANTS[f.t = i % 6], V = PASSANT_STYLE[['livreur', 'cadre', 'mamie', 'ado', 'ouvrier', 'joggeuse'][f.t]].vestes, a = (i * 2.4) % 6.283; if (!M) return;
-  Object.assign(f, { cVeste: new THREE.Color(V[(i * 5 + 1) % V.length]), cPeau: new THREE.Color().copy(peds[i * 7 % peds.length].skin), cy: (i * .618) % 1, hs: .95 + (i % 5) * .025, sp: TOIT.vite, px: f.x, pz: f.z, tx: f.x + Math.cos(a), tz: f.z + Math.sin(a), pause: 1 + i % 7, go: 0, wk: 0, dk: 0, yaw: f.a, joie: i % 3 === 0 });
+  Object.assign(f, { cVeste: new THREE.Color(V[(i * 5 + 1) % V.length]), cPeau: new THREE.Color().copy(peds[i * 7 % peds.length].skin), cy: (i * .618) % 1, hs: .95 + (i % 5) * .025, sp: TOIT.vite, px: f.x, pz: f.z, tx: f.x + (f.fixe ? 0 : Math.cos(a)), tz: f.z + (f.fixe ? 0 : Math.sin(a)), pause: 1 + i % 7, go: 0, wk: 0, dk: 0, yaw: f.a, joie: i % 3 === 0 });
 });
 function habitantsToits(dt) {
   const cp = camera.position;
@@ -186,7 +187,7 @@ function habitantsToits(dt) {
     f.wk += ((vu && !f.joie ? 1 : 0) - f.wk) * Math.min(1, dt * 4); f.dk += ((vu && f.joie ? 1 : 0) - f.dk) * Math.min(1, dt * 5); // il montre le chat du doigt, ou saute de joie
     const ex = f.tx - f.px, ez = f.tz - f.pz, l = Math.hypot(ex, ez); let but = f.yaw, marche = 0;
     if (vu) but = Math.atan2(dx, dz);
-    else if (f.pause > 0) { f.pause -= dt; but = f.a + Math.sin(T * .2 + f.ph) * .5; if (f.pause <= 0) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * (f.parc ? PROMENEURS.rayon : TOIT.rayon), x = f.x + Math.cos(a) * r, z = f.z + Math.sin(a) * r; if (!f.parc || solLibre(f.px, f.pz, x, z, nearB(PVD.la.set(f.x, 0, f.z), 9))) { f.tx = x; f.tz = z; } else f.pause = .2; } }
+    else if (f.pause > 0) { if (!f.fixe) f.pause -= dt; but = f.a + Math.sin(T * .2 + f.ph) * .5; if (f.pause <= 0) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * (f.parc ? PROMENEURS.rayon : TOIT.rayon), x = f.x + Math.cos(a) * r, z = f.z + Math.sin(a) * r; if (!f.parc || solLibre(f.px, f.pz, x, z, nearB(PVD.la.set(f.x, 0, f.z), 9))) { f.tx = x; f.tz = z; } else f.pause = .2; } }
     else if (l < .08) { f.pause = 3 + Math.random() * 7; f.a = Math.random() * 6.283; }
     else { but = Math.atan2(ex, ez); marche = Math.abs(Math.atan2(Math.sin(but - f.yaw), Math.cos(but - f.yaw))) < .5 ? 1 : 0; }
     f.go += (marche - f.go) * Math.min(1, dt * 7); if (marche) { const k = Math.min(l, TOIT.vite * f.go * dt) / l; f.px += ex * k; f.pz += ez * k; }

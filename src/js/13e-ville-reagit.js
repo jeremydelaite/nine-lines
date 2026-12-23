@@ -43,7 +43,7 @@ for (let i = 0; i < 36; i++) {
   };
   PED_POOL.push(b);
 }
-const carPos = (cr, out) => { const lane = cr.d * cr.voie; return cr.rd.ax === 'z' ? out.set(cr.rd.c - lane, 0, cr.s) : out.set(cr.s, 0, cr.rd.c + lane); };
+const carPos = (cr, out) => { voiePos(cr, out); return out; };
 const cTmp = new V3();
 function sonnette(d) { // sonnette de vélo : deux coups clairs
   const vol = .07 * Math.max(.15, 1 - d / 45); for (const t of [0, .16]) { tn(2350, .5, vol, 'sine', t); tn(3520, .3, vol * .5, 'sine', t); }

@@ -53,7 +53,36 @@ const PUBS = {
     pubFond(x, w, h, '#0f8f86', '#063f5c'); x.fillStyle = 'rgba(255,255,255,.14)'; for (let k = 0; k < 9; k++) x.fillRect(0, 60 + k * 48, 260 + 300 * vhash(k, 5, 34), 10);
     pubChat(x, 'cours', 300, 470, 290, true); pubMot(x, 'QUATRE PATTES', PUB_BANG, 135, w * .6, h * .19, 760, '#ffd23f'); pubMot(x, '-50 %', PUB_BANG, 175, w * .79, h * .55, 380, '#fff', '#e0333d', .2, -.08); pubMot(x, 'SUR LA DEUXIÈME PAIRE', PUB_RUB, 38, w * .77, h * .82, 420, '#fff', null);
   }],
+  vols: [1024, 512, (x, w, h) => {
+    pubFond(x, w, h, '#2f8fe0', '#ffd9b0'); x.fillStyle = 'rgba(255,255,255,.85)'; for (const [a, b, r] of [[90, 470, 80], [190, 500, 90], [330, 480, 70], [840, 490, 90], [960, 460, 100], [700, 520, 80]]) pubRond(x, a, b, r, 'rgba(255,255,255,.85)');
+    x.save(); x.translate(262, 300); x.scale(.86, .86); x.rotate(-.13); x.lineWidth = 9; x.strokeStyle = '#140a26'; const f = (c, d) => { x.fillStyle = c; x.beginPath(); d(); x.closePath(); x.fill(); x.stroke(); }; // l'avion : museau, oreilles et queue en l'air
+    f('#ff4f8b', () => { x.moveTo(-205, -20); x.quadraticCurveTo(-275, -70, -250, -150); x.quadraticCurveTo(-205, -120, -140, -40); }); f('#fff', () => { x.moveTo(-230, 10); x.quadraticCurveTo(-120, -72, 90, -66); x.quadraticCurveTo(230, -56, 236, 6); x.quadraticCurveTo(220, 60, 60, 60); x.quadraticCurveTo(-120, 56, -230, 10); });
+    f('#ff4f8b', () => { x.moveTo(120, -64); x.lineTo(138, -128); x.lineTo(178, -54); }); f('#ffd23f', () => { x.moveTo(40, 20); x.lineTo(-90, 150); x.lineTo(-20, 150); x.lineTo(110, 24); }); x.fillStyle = '#2f8fe0'; for (let k = 0; k < 7; k++) { x.beginPath(); x.arc(-120 + k * 34, -14, 10, 0, 7); x.fill(); x.lineWidth = 4; x.stroke(); }
+    pubRond(x, 178, -10, 11, '#140a26'); x.lineWidth = 4; for (const k of [-10, 4, 18]) { x.beginPath(); x.moveTo(214, 12); x.lineTo(268, 10 + k); x.stroke(); } x.restore();
+    pubMot(x, 'AIR CHAT', PUB_BANG, 185, w * .73, h * .3, 480, '#fff'); pubMot(x, 'ON RETOMBE TOUJOURS', PUB_BANG, 62, w * .73, h * .56, 460, '#ffd23f'); pubMot(x, 'SUR NOS PATTES', PUB_BANG, 62, w * .73, h * .69, 460, '#ffd23f');
+  }],
+  banque: [1024, 512, (x, w, h) => {
+    pubFond(x, w, h, '#0e4a3a', '#1fa56b'); pubRayons(x, w, h, 260, 330, 'rgba(255,210,63,.14)', 16); x.lineWidth = 5; x.strokeStyle = '#140a26';
+    for (const [a, n] of [[90, 3], [175, 5], [260, 6], [345, 5], [430, 3]]) for (let k = 0; k < n; k++) { x.fillStyle = k % 2 ? '#ffc21f' : '#ffd95e'; x.beginPath(); x.ellipse(a, 480 - k * 24, 46, 17, 0, 0, 7); x.fill(); x.stroke(); } // les piles de pièces
+    pubChat(x, 'dort', 262, 372, 235); pubMot(x, 'CRÉDIT MATOU', PUB_BANG, 140, w * .73, h * .27, 500, '#ffd23f'); pubMot(x, 'VOTRE ARGENT DORT.', PUB_BANG, 66, w * .73, h * .53, 470, '#fff'); pubMot(x, 'NOUS AUSSI.', PUB_BANG, 66, w * .73, h * .67, 470, '#fff'); pubMot(x, 'AGENCES FERMÉES DE 8 H À 20 H', PUB_RUB, 26, w * .73, h * .85, 450, '#bff5d8', null);
+  }],
+  lac: [1024, 512, (x, w, h) => {
+    pubFond(x, w, h, '#1a1450', '#6f7fe0'); pubRond(x, 250, 170, 120, '#f4f0ff'); x.fillStyle = '#2a3a9a'; x.fillRect(0, 350, w, 162); x.fillStyle = 'rgba(244,240,255,.6)'; for (let k = 0; k < 9; k++) { const l = 190 - k * 14; x.fillRect(250 - l / 2 + 14 * Math.sin(k * 2.3), 364 + k * 15, l, 5); }
+    pubChat(x, 'cours', 270, 372, 200, true, -.1); for (const [s, c] of [[0, '#a3163f'], [1, '#a3163f']]) { x.fillStyle = c; x.beginPath(); const X = s ? w : 0, d = s ? -1 : 1; x.moveTo(X, 0); x.lineTo(X + d * 95, 0); x.quadraticCurveTo(X + d * 80, 260, X + d * 22, 512); x.lineTo(X, 512); x.fill(); x.lineWidth = 6; x.strokeStyle = '#140a26'; x.stroke(); }
+    pubMot(x, 'LE LAC', PUB_GEO, 105, w * .69, h * .2, 420, '#fff'); pubMot(x, 'DES SIAMOIS', PUB_GEO, 105, w * .69, h * .42, 450, '#fff'); pubMot(x, 'BALLET EN QUATRE PATTES', PUB_RUB, 36, w * .69, h * .63, 430, '#ffd23f', null); pubMot(x, 'PERSONNE N’IRA DANS L’EAU', PUB_RUB, 30, w * .69, h * .78, 430, '#fff', null);
+  }],
   // --- en hauteur (640 × 960)
+  lait: [640, 960, (x, w, h) => {
+    pubFond(x, w, h, '#fdf6e8', '#8fd8f5'); x.lineWidth = 10; x.strokeStyle = '#140a26'; const f = (c, P) => { x.fillStyle = c; x.beginPath(); P.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); x.fill(); x.stroke(); }; // la brique
+    x.fillStyle = '#fff'; x.beginPath(); x.ellipse(330, 868, 300, 44, 0, 0, 7); x.fill(); x.stroke(); f('#fff', [[300, 480], [540, 480], [540, 850], [300, 850]]); f('#2f7de0', [[300, 700], [540, 640], [540, 850], [300, 850]]); f('#5aa4f5', [[300, 480], [340, 390], [500, 390], [540, 480]]); f('#2f7de0', [[340, 390], [340, 350], [500, 350], [500, 390]]);
+    pubMot(x, 'LAIT', PUB_BANG, 130, 420, 575, 200, '#e0333d', null); pubChat(x, 'jeu', 185, 890, 500); pubMot(x, 'LAIT DEMAIN', PUB_BANG, 150, w / 2, h * .11, 590, '#e0333d', '#fff'); pubMot(x, 'ENTIER, DEMI-ÉCRÉMÉ', PUB_BANG, 66, w / 2, h * .215, 560, '#1c3a7a', null); pubMot(x, 'OU RENVERSÉ', PUB_BANG, 66, w / 2, h * .285, 560, '#1c3a7a', null);
+  }],
+  griffe: [640, 960, (x, w, h) => {
+    pubFond(x, w, h, '#ffd9a0', '#e06a4a'); x.fillStyle = '#8a3f3a'; x.fillRect(0, 780, w, 180); x.lineWidth = 10; x.strokeStyle = '#140a26'; const c = (a, b, l, H, k, r) => { x.fillStyle = k; x.beginPath(); x.roundRect(a, b, l, H, r); x.fill(); x.stroke(); }; // le canapé, déjà griffé
+    c(95, 470, 450, 260, '#1fa59a', 46); c(110, 660, 420, 120, '#2fc4b6', 26); c(50, 580, 100, 230, '#178a80', 40); c(490, 580, 100, 230, '#178a80', 40); for (const a of [90, 520]) c(a, 806, 30, 46, '#5a2a1f', 6);
+    x.strokeStyle = '#ffe9c8'; x.lineWidth = 7; for (const [a, b] of [[75, 640], [512, 620], [400, 520]]) for (let k = 0; k < 4; k++) { x.beginPath(); x.moveTo(a + k * 17, b); x.lineTo(a + k * 17 - 10, b + 95); x.stroke(); } pubChat(x, 'assis', 300, 700, 400, true);
+    pubMot(x, 'MEUBLES', PUB_BANG, 92, w / 2, h * .065, 560, '#fff'); pubMot(x, 'GRIFFÉS', PUB_BANG, 185, w / 2, h * .215, 590, '#ffd23f'); pubMot(x, 'DÉJÀ ABÎMÉS PAR NOS SOINS,', PUB_RUB, 34, w / 2, h * .915, 580, '#fff', null); pubMot(x, 'VOUS GAGNEZ DU TEMPS', PUB_RUB, 34, w / 2, h * .955, 580, '#fff', null);
+  }],
   film: [640, 960, (x, w, h) => {
     pubFond(x, w, h, '#0d0a2e', '#5a1f6e'); pubRond(x, w * .55, h * .4, 215, '#ffe9b0'); x.fillStyle = '#140a26'; for (let k = 0; k < 11; k++) { const H = 130 + 210 * vhash(k, 7, 35); x.fillRect(k * 60 - 6, h * .76 - H + 70, 56, H + 40); x.fillStyle = '#ffd23f'; for (let j = 0; j < 9; j++) if (vhash(k, j, 36) > .6) x.fillRect(k * 60 + 6 + j % 3 * 13, h * .76 - H + 86 + j * 20, 8, 11); x.fillStyle = '#140a26'; }
     x.strokeStyle = '#ff4f8b'; x.lineWidth = 7; x.beginPath(); x.moveTo(w * .1, -10); x.quadraticCurveTo(w * .2, h * .12, w * .35, h * .235); x.stroke(); pubChat(x, 'pend', w * .54, h * .6, 390);
@@ -77,6 +106,12 @@ const PUBS = {
     pubChat(x, 'assis', w * .5, h * .845, 480); pubMot(x, 'NEUF VIES', PUB_BANG, 150, w / 2, h * .1, 590, '#fff'); pubMot(x, 'ASSURANCES', PUB_BANG, 90, w / 2, h * .195, 560, '#ffd23f'); pubMot(x, 'TOMBEZ TRANQUILLE', PUB_BANG, 80, w / 2, h * .91, 580, '#fff'); pubMot(x, 'LES HUIT PREMIÈRES CHUTES OFFERTES', PUB_RUB, 27, w / 2, h * .965, 580, '#fff', null);
   }],
   // --- carrées (768 × 768)
+  souris: [768, 768, (x, w, h) => {
+    pubFond(x, w, h, '#d8ff6a', '#1fb58a'); pubTrame(x, w, h, 'rgba(14,74,58,.25)', .4); x.save(); x.translate(400, 480); x.lineWidth = 11; x.strokeStyle = '#140a26'; // la souris mécanique, sa clé et sa queue
+    x.beginPath(); x.moveTo(190, 70); x.bezierCurveTo(290, 60, 250, -60, 330, -70); x.stroke(); x.fillStyle = '#ffd23f'; x.fillRect(20, -205, 22, 80); x.strokeRect(20, -205, 22, 80); for (const s of [-1, 1]) { x.beginPath(); x.ellipse(31 + s * 42, -215, 40, 30, 0, 0, 7); x.fill(); x.stroke(); }
+    x.fillStyle = '#b9b4d6'; x.beginPath(); x.moveTo(-290, 90); x.bezierCurveTo(-220, -60, -80, -140, 40, -135); x.bezierCurveTo(170, -130, 215, 0, 200, 100); x.closePath(); x.fill(); x.stroke(); pubRond(x, -95, -100, 52, '#ff9ac0', 11); pubRond(x, -190, 25, 14, '#140a26'); pubRond(x, -290, 88, 17, '#ff4f8b', 8); for (const a of [-120, 110]) pubRond(x, a, 100, 40, '#4a3f7a', 11); x.restore();
+    pubMot(x, 'SOURIS SANS FIL', PUB_BANG, 140, w / 2, h * .12, 710, '#fff'); pubMot(x, 'AUTONOMIE : TROIS JOURS', PUB_RUB, 44, w / 2, h * .85, 690, '#0e4a3a', null); pubMot(x, 'OU UN COUP DE PATTE', PUB_RUB, 44, w / 2, h * .92, 690, '#0e4a3a', null);
+  }],
   poil: [768, 768, (x, w, h) => {
     pubFond(x, w, h, '#c98bff', '#5b2fb0'); for (let k = 0; k < 46; k++) { const r = 14 + 46 * vhash(k, 4, 41), a = w * vhash(k, 1, 42), b = h * (.55 + .5 * vhash(k, 2, 43)); pubRond(x, a, b, r, 'rgba(255,255,255,.35)'); pubRond(x, a - r * .3, b - r * .3, r * .22, '#fff'); }
     pubChat(x, 'assis', w * .27, h * .97, 540); pubMot(x, 'CHAT-MPOING', PUB_BANG, 150, w / 2, h * .14, 700, '#5ff6ff'); pubMot(x, 'POUR CEUX', PUB_BANG, 84, w * .7, h * .42, 360, '#fff'); pubMot(x, 'QUI SE LÈCHENT', PUB_BANG, 84, w * .7, h * .54, 380, '#fff'); pubMot(x, 'BIEN', PUB_BANG, 150, w * .7, h * .71, 360, '#ffd23f');

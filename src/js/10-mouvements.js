@@ -128,6 +128,7 @@ function rampH(r, x, z) { const u = r.ax === 'x' ? x : z, k = Math.min(1, Math.m
 function floorStep() {
   const feet = p.y - R; let h = -1;
   if (feet < CURB + .7) for (const b of WALKS) if (p.x > b.min.x && p.x < b.max.x && p.z > b.min.z && p.z < b.max.z) { h = CURB; break; }
+  if (feet < 1.6) h = placeH(p.x, p.z) || h; // les marches de Miaou Square
   for (const r of RAMPS) {
     if (p.x < r.x0 - .7 || p.x > r.x1 + .7 || p.z < r.z0 - .7 || p.z > r.z1 + .7) continue;
     const rh = rampH(r, p.x, p.z), inside = p.x > r.x0 && p.x < r.x1 && p.z > r.z0 && p.z < r.z1;
@@ -169,7 +170,7 @@ function collide(dt = 1 / 180) {
   CORPS.k = grounded && !sliding && !anchor ? Math.min(1, CORPS.k + dt * 4) : Math.min(1, Math.max(0, CORPS.k + (CORPS.serre ? 1 : -1) * dt * CORPS.vite)); CORPS.serre = false; CORPS.n.set(0, 0, 0); // (serre : coincé entre deux murs, il reste mince)
   grounded = false; wallN = null; groundMover = null; bumpB = null;
   // au-delà du quai, c'est la mer : on tient sur les ponts et les bateaux, sinon on tombe à l'eau
-  const atBridge = BRIDGES.some(([u, w, o]) => Math.abs(p.dot(w) - o) < 14 && p.dot(u) > 0), sea = Math.max(Math.abs(p.x), Math.abs(p.z)) > ISL - .3;
+  const atBridge = BRIDGES.some(([u, w, o]) => Math.abs(p.dot(w) - o) < 22 && p.dot(u) > 0), sea = Math.max(Math.abs(p.x), Math.abs(p.z)) > ISL - .3;
   if (sea) { if (p.y < -2.6) plouf(); }
   else if (p.y < R) { p.y = R; landFloor(); }
   floorStep(); const plat = grounded; let bord = null, plein = plat; dessusB = null; const vx0 = v.x, vz0 = v.z;

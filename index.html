@@ -424,9 +424,12 @@ const SQUARE = { x: P * 1.5, z: -P / 2 }, SQ_R = 15; // SQ_R : du milieu de la r
 const ECRANS = [
   [1, 0, -74, 25, 20, 30, 'film'], [1, 0, -74, 52, 20, 20, 'fm'], [1, 0, -17.5, 16, 27, 13.5, 'square'], [1, 0, -17.5, 42, 22, 33, 'mode'], [1, 0, -109, 20, 28, 14, 'burger'],
   [0, 1, 116, 23, 18, 27, 'parfum'], [0, 1, 116, 48, 18, 18, 'lune'], [0, 1, 166, 13.5, 18, 9, 'soda'], [0, 1, 166, 34, 18, 27, 'hotel'], [0, 1, 94, 23, 16, 24, 'assur'], [0, 1, 188, 17, 16, 8, 'metro'],
-  [0, -1, 111.5, 17, 27, 13.5, 'pattes'], [0, -1, 111.5, 34, 26, 13, 'soda'], [0, -1, 166, 24, 18, 27, 'assur'], [0, -1, 166, 49, 18, 18, 'poil'], [0, -1, 188, 15, 16, 8, 'laine'],
-  [-1, 0, -79, 17, 28, 14, 'burger'], [-1, 0, -79, 40, 26, 26, 'lune'], [-1, 0, -20, 27, 22, 33, 'film'], [-1, 0, 15, 19, 28, 14, 'metro'],
+  [0, -1, 111.5, 17, 27, 13.5, 'pattes'], [0, -1, 111.5, 34, 26, 13, 'vols'], [0, -1, 166, 24, 18, 27, 'lait'], [0, -1, 166, 49, 18, 18, 'poil'], [0, -1, 188, 15, 16, 8, 'laine'],
+  [-1, 0, -79, 17, 28, 14, 'banque'], [-1, 0, -79, 40, 26, 26, 'souris'], [-1, 0, -20, 27, 22, 33, 'griffe'], [-1, 0, 15, 19, 28, 14, 'lac'],
 ].map(([nx, nz, u, y, w, h, pub]) => ({ nx, nz, u, y, w, h, pub, x: nx ? SQUARE.x - nx * SQ_R : u, z: nz ? SQUARE.z - nz * SQ_R : u }));
+// la place au milieu du carrefour, façon rond-point : des marches rondes [rayon, hauteur] autour d'une fontaine (04w), que les véhicules contournent
+const PLACE_M = [[5.2, .3], [4.5, .6], [3.8, .9]];
+const placeH = (x, z) => { const d = Math.hypot(x - SQUARE.x, z - SQUARE.z); let h = 0; if (d < 5.2) for (const [r, y] of PLACE_M) if (d < r) h = y; return h; };
 // ce point est-il sous un écran ? (ni clim, ni balcon, ni enseigne à cet endroit)
 const sousEcran = (x, y, z, m = 1.5) => ECRANS.some(e => Math.abs(y - e.y) < e.h / 2 + m && (e.nx ? Math.abs(x - e.x) < 2.5 && Math.abs(z - e.u) < e.w / 2 + m : Math.abs(z - e.z) < 2.5 && Math.abs(x - e.u) < e.w / 2 + m));
 // jour / nuit : luminosité générale et part de nuit (fenêtres allumées, néons), réglées par le cycle (03b-ville-vivante.js)
@@ -607,51 +610,81 @@ const BRIDGES = [
   [new V3(0, 0, 1), new V3(1, 0, 0), -4.5 * P]
 ];
 const X1 = new V3(1, 0, 0);
-// ponts suspendus : une rampe monte du quai jusqu'au tablier, à 24 au-dessus de l'eau (les bateaux passent dessous),
-// deux pylônes, câbles porteurs et suspentes. Tangibles jusqu'à la barrière (pont fermé, au-dessus de la mer) :
-// on y court, on grimpe aux pylônes, on y accroche la laine. On peut tomber du tablier : PLOUF.
-const BR_DH = 24, BR_RAMP = 150, BR_END = 640;
+// ponts suspendus, d'une rive à l'autre : une rampe sur piles monte du quai jusqu'au tablier, à 24 au-dessus de l'eau (les bateaux
+// tournent entre les ponts), deux pylônes sur leurs piles de pierre, câbles porteurs ancrés dans un massif sur chaque rive, suspentes,
+// poutre en treillis sous le tablier. Chaussée, lampadaires et panneaux : 03b3. Tangibles jusqu'à la barrière (pont fermé, au ras de la
+// rive d'en face) : on y court, on grimpe aux pylônes, on y accroche la laine. On peut tomber du tablier : PLOUF.
+const BR_DH = 24, BR_RAMP = 150, BR_END = 640, BR_LOIN = 1400, BR_PYL = [180, 480], BR_HAUT = 92; // BR_HAUT : sommet des pylônes
 const brH = s => s < BR_RAMP ? BR_DH * Math.max(0, s) / BR_RAMP : BR_DH; // hauteur du dessus du tablier
-const BR_ZAX = new V3(0, 0, 1);
+// câble porteur : travées de rive légèrement creusées, grande courbe au milieu
+const brCable = s => { const [a, b] = BR_PYL, h = BR_HAUT - 2, bas = 31, m = (a + b) / 2; if (s >= a && s <= b) return bas + (h - bas) * ((s - m) / (b - m)) ** 2;
+  const u = s < a ? s / a : (BR_END + 20 - s) / (BR_END + 20 - b), pied = s < a ? 5 : BR_DH + 3; return pied + (h - pied) * u - 26 * u * (1 - u); };
+const BR_ZAX = new V3(0, 0, 1), fins = []; // fins : pièces minces (garde-corps, treillis lointain), sans trait d'encre
 for (const [u, w, o] of BRIDGES) {
   const at = (s, l, y) => new V3().addScaledVector(u, ISL + s).addScaledVector(w, o + l).setY(y);
-  const q = new THREE.Quaternion().setFromUnitVectors(X1, u);
+  const q = new THREE.Quaternion().setFromUnitVectors(X1, u), ROUGE = '#d2492f', SOMBRE = '#a83a2c', PIERRE = '#a79dc2', PIERRE2 = '#c3bada', POUTRE = '#4a3f7a';
   const box = (s0, s1, l0, l1, y0, y1) => { const a = at(s0, l0, y0), b = at(s1, l1, y1); const bb = addB(Math.min(a.x, b.x), Math.min(a.z, b.z), Math.max(a.x, b.x), Math.max(a.z, b.z), Math.min(y0, y1), Math.max(y0, y1), new THREE.Color('#3d3566')); bb.bridge = true; return bb; };
-  // rampe (dessin incliné + rampe de marche) puis tablier plat
-  const ang = Math.atan2(BR_DH, BR_RAMP), qr = q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(BR_ZAX, ang)), rl = Math.hypot(BR_RAMP, BR_DH);
-  const rc = at(BR_RAMP / 2, 0, BR_DH / 2).addScaledVector(new V3(0, 1, 0), -1.2 / Math.cos(ang));
-  prop(rc, new V3(rl, 2.4, 22), '#3d3566', qr);
-  for (const l of [-11.2, 11.2]) prop(at(BR_RAMP / 2, l, BR_DH / 2 + .7), new V3(rl, .9, .5), '#ff4f8b', qr); // garde-corps de la rampe
+  const barre = (a, b, ep, c, fin, la = ep) => { const d = b.clone().sub(a), L = d.length(); (fin ? fins : props).push({ pos: a.clone().add(b).multiplyScalar(.5), size: new V3(L, ep, la), q: new THREE.Quaternion().setFromUnitVectors(X1, d.normalize()), c: new THREE.Color(c) }); };
+  // --- rampe (dessin incliné + rampe de marche) puis tablier plat
+  const ang = Math.atan2(BR_DH, BR_RAMP), qr = q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(BR_ZAX, ang)), rl = Math.hypot(BR_RAMP, BR_DH), L1 = BR_LOIN - BR_RAMP, mi = (BR_LOIN + BR_RAMP) / 2;
+  prop(at(BR_RAMP / 2, 0, BR_DH / 2 - .6), new V3(rl, 1.2, 22), '#3d3566', qr);
+  prop(at(mi, 0, BR_DH - .6), new V3(L1, 1.2, 22), '#3d3566', q);
+  for (const l of [-10.9, 10.9]) { prop(at(BR_RAMP / 2, l, BR_DH / 2 - 1), new V3(rl, 2.2, .7), ROUGE, qr); prop(at(mi, l, BR_DH - 1), new V3(L1, 2.2, .7), ROUGE, q); } // longerons
   const a0 = at(0, -11, 0), a1 = at(BR_RAMP, 11, 0), ua = Math.abs(u.x) > .5 ? 'x' : 'z';
   RAMPS.push({ x0: Math.min(a0.x, a1.x), x1: Math.max(a0.x, a1.x), z0: Math.min(a0.z, a1.z), z1: Math.max(a0.z, a1.z), ax: ua, uLo: at(0, 0, 0)[ua], uHi: at(BR_RAMP, 0, 0)[ua], hLo: 0, hHi: BR_DH });
-  prop(at(775, 0, BR_DH - 1.2), new V3(1250, 2.4, 22), '#3d3566', q);
-  box(BR_RAMP - .5, BR_END + 4, -11, 11, BR_DH - 2.4, BR_DH).guard = true; // pas de saut en arrivant en haut de la rampe
-  for (const l of [-11.2, 11.2]) { prop(at(775, l, BR_DH + .7), new V3(1250, .9, .5), '#ff4f8b', q); box(BR_RAMP, BR_END, l - .25, l + .25, BR_DH, BR_DH + 1.3).guard = true; }
-  prop(at(775, 0, BR_DH + .02), new V3(1250, .05, .35), '#ffd23f', q); // ligne médiane
-  // piles sous la rampe et le tablier
-  for (const s0 of [60, 120, 190, 400, 600]) for (const l of [-8, 8]) prop(at(s0, l, (brH(s0) - 2.4 - 2) / 2 - 2 + 2), new V3(2.2, brH(s0) - 2.4 + 2, 2.2), '#5b5486');
-  // barrière au-dessus de la mer : pont fermé (on ne va pas plus loin que la course)
-  for (let k = -4; k <= 4; k++) prop(at(BR_END, k * 2.4, BR_DH + 1.6), new V3(1, 3.2, 2.2), k % 2 ? '#ffd23f' : '#ff4f8b', q);
-  prop(at(BR_END, -11.5, BR_DH + 4), new V3(.8, 8, .8), '#ffd23f'); prop(at(BR_END, 11.5, BR_DH + 4), new V3(.8, 8, .8), '#ffd23f');
-  prop(at(BR_END, 0, BR_DH + 7.6), new V3(.6, 1.4, 23.8), '#ff4f8b', q);
-  box(BR_END - .6, BR_END + .6, -11, 11, BR_DH, BR_DH + 3.2).guard = true;
-  // pylônes (tangibles : on y grimpe), traverses au-dessus du tablier
-  for (const T of [260, 760]) {
-    for (const l of [-13, 13]) { prop(at(T, l, 62), new V3(5, 128, 5), '#e0533d', q); box(T - 2.5, T + 2.5, l - 2.5, l + 2.5, -2, 126); }
-    prop(at(T, 0, 118), new V3(5, 6, 31), '#e0533d', q); box(T - 2.5, T + 2.5, -15.5, 15.5, 115, 121);
-    prop(at(T, 0, 52), new V3(4, 4, 31), '#e0533d', q); box(T - 2, T + 2, -15.5, 15.5, 50, 54);
+  box(BR_RAMP - .5, BR_END + 4, -11, 11, BR_DH - 6.2, BR_DH).guard = true; // pas de saut en arrivant en haut de la rampe
+  for (const l of [-11.2, 11.2]) box(BR_RAMP, BR_END, l - .25, l + .25, BR_DH, BR_DH + 1.3).guard = true;
+  // --- garde-corps ajourés : trois lisses et des potelets
+  for (const l of [-11, 11]) {
+    for (const [y, e] of [[1.25, .16], [.85, .07], [.45, .07]]) { barre(at(0, l, y), at(BR_RAMP, l, BR_DH + y), e, ROUGE, true); barre(at(BR_RAMP, l, BR_DH + y), at(BR_LOIN, l, BR_DH + y), e, ROUGE, true); }
+    for (let s = 0; s <= 720; s += 3) fins.push({ pos: at(s, l, brH(s) + .62), size: new V3(.14, 1.25, .14), q: Q0, c: new THREE.Color(ROUGE) });
   }
-  // câbles porteurs (du quai au sommet des pylônes, la grande courbe au milieu) et suspentes jusqu'au tablier
-  const hg = s => s < 260 ? 6 + s / 260 * 118 : s < 760 ? 34 + 90 * ((s - 510) / 250) ** 2 : 124 - (s - 760) / 500 * (124 - BR_DH - 6);
-  for (const l of [-12, 12]) for (let s = 0; s < 1260; s += 20) {
-    const a = at(s, l, hg(s)), b = at(s + 20, l, hg(s + 20)), d = b.clone().sub(a), len = d.length();
-    prop(a.clone().add(b).multiplyScalar(.5), new V3(len + .4, .7, .7), '#f2e6ff', new THREE.Quaternion().setFromUnitVectors(X1, d.normalize()));
-    const dh = brH(s), hh = hg(s) - dh;
-    if (s % 20 === 0 && s > 0 && hh > 1.5) prop(at(s, l, dh + hh / 2), new V3(.3, hh, .3), '#f2e6ff');
+  // --- poutre en treillis sous le tablier plat
+  for (const l of [-10.4, 10.4]) {
+    prop(at((BR_RAMP + BR_END) / 2, l, BR_DH - 5.8), new V3(BR_END - BR_RAMP, .7, .7), SOMBRE, q);
+    for (let s = BR_RAMP, k = 0; s <= BR_END; s += 10, k++) { prop(at(s, l, BR_DH - 3.8), new V3(.5, 3.8, .5), SOMBRE, q); if (s < BR_END) barre(at(s, l, k % 2 ? BR_DH - 2 : BR_DH - 5.6), at(s + 10, l, k % 2 ? BR_DH - 5.6 : BR_DH - 2), .45, SOMBRE); }
+  }
+  for (let s = BR_RAMP; s <= BR_END; s += 20) prop(at(s, 0, BR_DH - 5.8), new V3(.6, .6, 20.8), SOMBRE, q);
+  // --- culée et massifs d'ancrage sur le quai (le câble y plonge), puis sur la rive d'en face
+  prop(at(9, 0, -2.6), new V3(18, 5, 24.5), PIERRE, q);
+  for (const l of [-14.2, 14.2]) {
+    prop(at(6, l, 1), new V3(15, 13, 5.2), PIERRE, q); prop(at(4.5, l, 8.1), new V3(9, 1.4, 5.8), PIERRE2, q); prop(at(6, l, -4), new V3(17, 5, 6.4), PIERRE2, q);
+    box(-1.5, 13.5, l - 2.6, l + 2.6, -6, 7.5); box(0, 9, l - 2.9, l + 2.9, 7.4, 8.8);
+    prop(at(BR_END + 24, l, BR_DH / 2 + 1), new V3(20, BR_DH + 10, 6), PIERRE, q);
+  }
+  // --- piles de la rampe, puis du viaduc sur l'autre rive : deux fûts et un chevêtre
+  for (const s0 of [36, 66, 96, 126, 150, BR_END, 700, 780, 860, 940, 1020, 1100, 1180, 1260, 1340]) {
+    const h = brH(s0) - (s0 === 150 || s0 === BR_END ? 6.2 : 1.6), e = s0 < 60 ? 1 : 2.2;
+    prop(at(s0, 0, h - e / 2), new V3(3, e, 21), PIERRE2, q);
+    for (const l of [-7.5, 7.5]) { prop(at(s0, l, (h - e - 7) / 2), new V3(2.4, h - e + 7, 3), PIERRE, q); prop(at(s0, l, -1.6), new V3(4.2, 2.6, 4.8), PIERRE2, q); if (s0 < BR_END) box(s0 - 1.2, s0 + 1.2, l - 1.5, l + 1.5, -6, h); }
+  }
+  // --- pylônes (tangibles : on y grimpe) : pile de pierre, jambes nervurées, bagues, traverses, croix sous le tablier
+  for (const T of BR_PYL) {
+    prop(at(T, 0, -2.5), new V3(9, 7, 34), PIERRE, q); box(T - 4.5, T + 4.5, -17, 17, -6, 1);
+    for (const l of [-13, 13]) {
+      prop(at(T, l, 2.6), new V3(8, 3.2, 8), PIERRE2, q); box(T - 4, T + 4, l - 4, l + 4, 1, 4.2);
+      prop(at(T, l, BR_HAUT / 2), new V3(5, BR_HAUT, 5), ROUGE, q); box(T - 2.5, T + 2.5, l - 2.5, l + 2.5, -2, BR_HAUT);
+      for (const k of [-1.35, 1.35]) { prop(at(T, l + k, BR_HAUT / 2 + 2), new V3(5.24, BR_HAUT - 8, .8), SOMBRE, q); prop(at(T + k, l, BR_HAUT / 2 + 2), new V3(.8, BR_HAUT - 8, 5.24), SOMBRE, q); } // nervures
+      for (const y of [15, 47, 70]) prop(at(T, l, y), new V3(5.5, 1.3, 5.5), ROUGE, q);
+      prop(at(T, l, BR_HAUT + .5), new V3(6.2, 1.4, 6.2), ROUGE, q); prop(at(T, l, BR_HAUT + 1.9), new V3(3.4, 1.8, 3.4), SOMBRE, q); box(T - 3.1, T + 3.1, l - 3.1, l + 3.1, BR_HAUT - .2, BR_HAUT + 1.2);
+    }
+    for (const [y, h] of [[52, 4], [BR_HAUT - 6, 6], [71, 3]]) { // traverses, avec leurs goussets
+      prop(at(T, 0, y), new V3(4, h, 22), ROUGE, q); prop(at(T, 0, y), new V3(4.24, h * .4, 21), SOMBRE, q); box(T - 2, T + 2, -15.5, 15.5, y - h / 2, y + h / 2);
+      for (const l of [-1, 1]) barre(at(T, l * 10.6, y - h / 2 - 3.2), at(T, l * 7, y - h / 2 + .2), 1.1, ROUGE, false, 3);
+    }
+    for (const k of [-1, 1]) barre(at(T, -10.8 * k, 3.6), at(T, 10.8 * k, BR_DH - 7), 1.3, ROUGE); prop(at(T, 0, BR_DH - 7.2), new V3(4, 1.8, 22), ROUGE, q); // croix
+  }
+  // --- câbles porteurs et suspentes
+  const S1 = BR_END + 20;
+  for (const l of [-12.4, 12.4]) for (let s = 0; s < S1; s += 10) {
+    barre(at(s, l, brCable(s)), at(s + 10.3, l, brCable(s + 10.3)), .75, ROUGE);
+    const dh = brH(s) - .4, hh = brCable(s) - dh;
+    if (s > 10 && hh > 1.5 && !BR_PYL.some(T => Math.abs(T - s) < 6)) { fins.push({ pos: at(s, l, dh + hh / 2), size: new V3(.17, hh, .17), q: Q0, c: new THREE.Color('#e6b9b0') }); prop(at(s, l * .955, dh), new V3(.9, .7, 1.7), SOMBRE, q); }
     // point d'accroche pour la laine : une boîte invisible autour du câble (on la traverse, la caméra l'ignore)
-    if (s < 900) { const y0 = Math.min(hg(s), hg(s + 20)) - 1.2, y1 = Math.max(hg(s), hg(s + 20)) + 1.2, c = box(s, s + 20, l - 1.2, l + 1.2, y0, y1); c.noCol = true; c.cable = true; }
+    if (s % 20 === 0) { const y0 = Math.min(brCable(s), brCable(s + 20)) - 1.2, y1 = Math.max(brCable(s), brCable(s + 20)) + 1.2, c = box(s, s + 20, l - 1.2, l + 1.2, y0, y1); c.noCol = true; c.cable = true; }
   }
 }
+boxes(fins, { NOWIN: '' }, fogU, false);
 const propBM = boxes(props, { NOWIN: '' });
 
 // ---------- villes lointaines sur les côtes d'en face (décor, inaccessibles) ----------
@@ -774,7 +807,7 @@ scene.add(ground);
 const walkM = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), groundMatOf(true), WALKS.length); walkM.frustumCulled = false;
 WALKS.forEach((b, i) => walkM.setMatrixAt(i, new THREE.Matrix4().compose(new V3().addVectors(b.min, b.max).multiplyScalar(.5), new THREE.Quaternion(), new V3().subVectors(b.max, b.min))));
 scene.add(walkM);
-const floorY = (x, z) => WALKS.some(b => x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z) ? CURB : 0;
+const floorY = (x, z) => WALKS.some(b => x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z) ? CURB : placeH(x, z);
 
 // sky
 const sky = new THREE.Mesh(new THREE.SphereGeometry(3000, 32, 16), new THREE.ShaderMaterial({
@@ -975,7 +1008,36 @@ const PUBS = {
     pubFond(x, w, h, '#0f8f86', '#063f5c'); x.fillStyle = 'rgba(255,255,255,.14)'; for (let k = 0; k < 9; k++) x.fillRect(0, 60 + k * 48, 260 + 300 * vhash(k, 5, 34), 10);
     pubChat(x, 'cours', 300, 470, 290, true); pubMot(x, 'QUATRE PATTES', PUB_BANG, 135, w * .6, h * .19, 760, '#ffd23f'); pubMot(x, '-50 %', PUB_BANG, 175, w * .79, h * .55, 380, '#fff', '#e0333d', .2, -.08); pubMot(x, 'SUR LA DEUXIÈME PAIRE', PUB_RUB, 38, w * .77, h * .82, 420, '#fff', null);
   }],
+  vols: [1024, 512, (x, w, h) => {
+    pubFond(x, w, h, '#2f8fe0', '#ffd9b0'); x.fillStyle = 'rgba(255,255,255,.85)'; for (const [a, b, r] of [[90, 470, 80], [190, 500, 90], [330, 480, 70], [840, 490, 90], [960, 460, 100], [700, 520, 80]]) pubRond(x, a, b, r, 'rgba(255,255,255,.85)');
+    x.save(); x.translate(262, 300); x.scale(.86, .86); x.rotate(-.13); x.lineWidth = 9; x.strokeStyle = '#140a26'; const f = (c, d) => { x.fillStyle = c; x.beginPath(); d(); x.closePath(); x.fill(); x.stroke(); }; // l'avion : museau, oreilles et queue en l'air
+    f('#ff4f8b', () => { x.moveTo(-205, -20); x.quadraticCurveTo(-275, -70, -250, -150); x.quadraticCurveTo(-205, -120, -140, -40); }); f('#fff', () => { x.moveTo(-230, 10); x.quadraticCurveTo(-120, -72, 90, -66); x.quadraticCurveTo(230, -56, 236, 6); x.quadraticCurveTo(220, 60, 60, 60); x.quadraticCurveTo(-120, 56, -230, 10); });
+    f('#ff4f8b', () => { x.moveTo(120, -64); x.lineTo(138, -128); x.lineTo(178, -54); }); f('#ffd23f', () => { x.moveTo(40, 20); x.lineTo(-90, 150); x.lineTo(-20, 150); x.lineTo(110, 24); }); x.fillStyle = '#2f8fe0'; for (let k = 0; k < 7; k++) { x.beginPath(); x.arc(-120 + k * 34, -14, 10, 0, 7); x.fill(); x.lineWidth = 4; x.stroke(); }
+    pubRond(x, 178, -10, 11, '#140a26'); x.lineWidth = 4; for (const k of [-10, 4, 18]) { x.beginPath(); x.moveTo(214, 12); x.lineTo(268, 10 + k); x.stroke(); } x.restore();
+    pubMot(x, 'AIR CHAT', PUB_BANG, 185, w * .73, h * .3, 480, '#fff'); pubMot(x, 'ON RETOMBE TOUJOURS', PUB_BANG, 62, w * .73, h * .56, 460, '#ffd23f'); pubMot(x, 'SUR NOS PATTES', PUB_BANG, 62, w * .73, h * .69, 460, '#ffd23f');
+  }],
+  banque: [1024, 512, (x, w, h) => {
+    pubFond(x, w, h, '#0e4a3a', '#1fa56b'); pubRayons(x, w, h, 260, 330, 'rgba(255,210,63,.14)', 16); x.lineWidth = 5; x.strokeStyle = '#140a26';
+    for (const [a, n] of [[90, 3], [175, 5], [260, 6], [345, 5], [430, 3]]) for (let k = 0; k < n; k++) { x.fillStyle = k % 2 ? '#ffc21f' : '#ffd95e'; x.beginPath(); x.ellipse(a, 480 - k * 24, 46, 17, 0, 0, 7); x.fill(); x.stroke(); } // les piles de pièces
+    pubChat(x, 'dort', 262, 372, 235); pubMot(x, 'CRÉDIT MATOU', PUB_BANG, 140, w * .73, h * .27, 500, '#ffd23f'); pubMot(x, 'VOTRE ARGENT DORT.', PUB_BANG, 66, w * .73, h * .53, 470, '#fff'); pubMot(x, 'NOUS AUSSI.', PUB_BANG, 66, w * .73, h * .67, 470, '#fff'); pubMot(x, 'AGENCES FERMÉES DE 8 H À 20 H', PUB_RUB, 26, w * .73, h * .85, 450, '#bff5d8', null);
+  }],
+  lac: [1024, 512, (x, w, h) => {
+    pubFond(x, w, h, '#1a1450', '#6f7fe0'); pubRond(x, 250, 170, 120, '#f4f0ff'); x.fillStyle = '#2a3a9a'; x.fillRect(0, 350, w, 162); x.fillStyle = 'rgba(244,240,255,.6)'; for (let k = 0; k < 9; k++) { const l = 190 - k * 14; x.fillRect(250 - l / 2 + 14 * Math.sin(k * 2.3), 364 + k * 15, l, 5); }
+    pubChat(x, 'cours', 270, 372, 200, true, -.1); for (const [s, c] of [[0, '#a3163f'], [1, '#a3163f']]) { x.fillStyle = c; x.beginPath(); const X = s ? w : 0, d = s ? -1 : 1; x.moveTo(X, 0); x.lineTo(X + d * 95, 0); x.quadraticCurveTo(X + d * 80, 260, X + d * 22, 512); x.lineTo(X, 512); x.fill(); x.lineWidth = 6; x.strokeStyle = '#140a26'; x.stroke(); }
+    pubMot(x, 'LE LAC', PUB_GEO, 105, w * .69, h * .2, 420, '#fff'); pubMot(x, 'DES SIAMOIS', PUB_GEO, 105, w * .69, h * .42, 450, '#fff'); pubMot(x, 'BALLET EN QUATRE PATTES', PUB_RUB, 36, w * .69, h * .63, 430, '#ffd23f', null); pubMot(x, 'PERSONNE N’IRA DANS L’EAU', PUB_RUB, 30, w * .69, h * .78, 430, '#fff', null);
+  }],
   // --- en hauteur (640 × 960)
+  lait: [640, 960, (x, w, h) => {
+    pubFond(x, w, h, '#fdf6e8', '#8fd8f5'); x.lineWidth = 10; x.strokeStyle = '#140a26'; const f = (c, P) => { x.fillStyle = c; x.beginPath(); P.forEach(([a, b], i) => i ? x.lineTo(a, b) : x.moveTo(a, b)); x.closePath(); x.fill(); x.stroke(); }; // la brique
+    x.fillStyle = '#fff'; x.beginPath(); x.ellipse(330, 868, 300, 44, 0, 0, 7); x.fill(); x.stroke(); f('#fff', [[300, 480], [540, 480], [540, 850], [300, 850]]); f('#2f7de0', [[300, 700], [540, 640], [540, 850], [300, 850]]); f('#5aa4f5', [[300, 480], [340, 390], [500, 390], [540, 480]]); f('#2f7de0', [[340, 390], [340, 350], [500, 350], [500, 390]]);
+    pubMot(x, 'LAIT', PUB_BANG, 130, 420, 575, 200, '#e0333d', null); pubChat(x, 'jeu', 185, 890, 500); pubMot(x, 'LAIT DEMAIN', PUB_BANG, 150, w / 2, h * .11, 590, '#e0333d', '#fff'); pubMot(x, 'ENTIER, DEMI-ÉCRÉMÉ', PUB_BANG, 66, w / 2, h * .215, 560, '#1c3a7a', null); pubMot(x, 'OU RENVERSÉ', PUB_BANG, 66, w / 2, h * .285, 560, '#1c3a7a', null);
+  }],
+  griffe: [640, 960, (x, w, h) => {
+    pubFond(x, w, h, '#ffd9a0', '#e06a4a'); x.fillStyle = '#8a3f3a'; x.fillRect(0, 780, w, 180); x.lineWidth = 10; x.strokeStyle = '#140a26'; const c = (a, b, l, H, k, r) => { x.fillStyle = k; x.beginPath(); x.roundRect(a, b, l, H, r); x.fill(); x.stroke(); }; // le canapé, déjà griffé
+    c(95, 470, 450, 260, '#1fa59a', 46); c(110, 660, 420, 120, '#2fc4b6', 26); c(50, 580, 100, 230, '#178a80', 40); c(490, 580, 100, 230, '#178a80', 40); for (const a of [90, 520]) c(a, 806, 30, 46, '#5a2a1f', 6);
+    x.strokeStyle = '#ffe9c8'; x.lineWidth = 7; for (const [a, b] of [[75, 640], [512, 620], [400, 520]]) for (let k = 0; k < 4; k++) { x.beginPath(); x.moveTo(a + k * 17, b); x.lineTo(a + k * 17 - 10, b + 95); x.stroke(); } pubChat(x, 'assis', 300, 700, 400, true);
+    pubMot(x, 'MEUBLES', PUB_BANG, 92, w / 2, h * .065, 560, '#fff'); pubMot(x, 'GRIFFÉS', PUB_BANG, 185, w / 2, h * .215, 590, '#ffd23f'); pubMot(x, 'DÉJÀ ABÎMÉS PAR NOS SOINS,', PUB_RUB, 34, w / 2, h * .915, 580, '#fff', null); pubMot(x, 'VOUS GAGNEZ DU TEMPS', PUB_RUB, 34, w / 2, h * .955, 580, '#fff', null);
+  }],
   film: [640, 960, (x, w, h) => {
     pubFond(x, w, h, '#0d0a2e', '#5a1f6e'); pubRond(x, w * .55, h * .4, 215, '#ffe9b0'); x.fillStyle = '#140a26'; for (let k = 0; k < 11; k++) { const H = 130 + 210 * vhash(k, 7, 35); x.fillRect(k * 60 - 6, h * .76 - H + 70, 56, H + 40); x.fillStyle = '#ffd23f'; for (let j = 0; j < 9; j++) if (vhash(k, j, 36) > .6) x.fillRect(k * 60 + 6 + j % 3 * 13, h * .76 - H + 86 + j * 20, 8, 11); x.fillStyle = '#140a26'; }
     x.strokeStyle = '#ff4f8b'; x.lineWidth = 7; x.beginPath(); x.moveTo(w * .1, -10); x.quadraticCurveTo(w * .2, h * .12, w * .35, h * .235); x.stroke(); pubChat(x, 'pend', w * .54, h * .6, 390);
@@ -999,6 +1061,12 @@ const PUBS = {
     pubChat(x, 'assis', w * .5, h * .845, 480); pubMot(x, 'NEUF VIES', PUB_BANG, 150, w / 2, h * .1, 590, '#fff'); pubMot(x, 'ASSURANCES', PUB_BANG, 90, w / 2, h * .195, 560, '#ffd23f'); pubMot(x, 'TOMBEZ TRANQUILLE', PUB_BANG, 80, w / 2, h * .91, 580, '#fff'); pubMot(x, 'LES HUIT PREMIÈRES CHUTES OFFERTES', PUB_RUB, 27, w / 2, h * .965, 580, '#fff', null);
   }],
   // --- carrées (768 × 768)
+  souris: [768, 768, (x, w, h) => {
+    pubFond(x, w, h, '#d8ff6a', '#1fb58a'); pubTrame(x, w, h, 'rgba(14,74,58,.25)', .4); x.save(); x.translate(400, 480); x.lineWidth = 11; x.strokeStyle = '#140a26'; // la souris mécanique, sa clé et sa queue
+    x.beginPath(); x.moveTo(190, 70); x.bezierCurveTo(290, 60, 250, -60, 330, -70); x.stroke(); x.fillStyle = '#ffd23f'; x.fillRect(20, -205, 22, 80); x.strokeRect(20, -205, 22, 80); for (const s of [-1, 1]) { x.beginPath(); x.ellipse(31 + s * 42, -215, 40, 30, 0, 0, 7); x.fill(); x.stroke(); }
+    x.fillStyle = '#b9b4d6'; x.beginPath(); x.moveTo(-290, 90); x.bezierCurveTo(-220, -60, -80, -140, 40, -135); x.bezierCurveTo(170, -130, 215, 0, 200, 100); x.closePath(); x.fill(); x.stroke(); pubRond(x, -95, -100, 52, '#ff9ac0', 11); pubRond(x, -190, 25, 14, '#140a26'); pubRond(x, -290, 88, 17, '#ff4f8b', 8); for (const a of [-120, 110]) pubRond(x, a, 100, 40, '#4a3f7a', 11); x.restore();
+    pubMot(x, 'SOURIS SANS FIL', PUB_BANG, 140, w / 2, h * .12, 710, '#fff'); pubMot(x, 'AUTONOMIE : TROIS JOURS', PUB_RUB, 44, w / 2, h * .85, 690, '#0e4a3a', null); pubMot(x, 'OU UN COUP DE PATTE', PUB_RUB, 44, w / 2, h * .92, 690, '#0e4a3a', null);
+  }],
   poil: [768, 768, (x, w, h) => {
     pubFond(x, w, h, '#c98bff', '#5b2fb0'); for (let k = 0; k < 46; k++) { const r = 14 + 46 * vhash(k, 4, 41), a = w * vhash(k, 1, 42), b = h * (.55 + .5 * vhash(k, 2, 43)); pubRond(x, a, b, r, 'rgba(255,255,255,.35)'); pubRond(x, a - r * .3, b - r * .3, r * .22, '#fff'); }
     pubChat(x, 'assis', w * .27, h * .97, 540); pubMot(x, 'CHAT-MPOING', PUB_BANG, 150, w / 2, h * .14, 700, '#5ff6ff'); pubMot(x, 'POUR CEUX', PUB_BANG, 84, w * .7, h * .42, 360, '#fff'); pubMot(x, 'QUI SE LÈCHENT', PUB_BANG, 84, w * .7, h * .54, 380, '#fff'); pubMot(x, 'BIEN', PUB_BANG, 150, w * .7, h * .71, 360, '#ffd23f');
@@ -1243,14 +1311,22 @@ for (const rd of ROADS) for (const d of [1, -1]) for (const velo of [true, false
   for (let k = 1; k < L.length; k++) L[k].s = Math.max(L[k].s, L[k - 1].s + (L[k].dim.L + L[k - 1].dim.L) / 2 + 3);
   for (let k = L.length - 1, m = RL; k >= 0; k--) { L[k].s = Math.min(L[k].s, m); if (k) m = L[k].s - (L[k].dim.L + L[k - 1].dim.L) / 2 - 3; }
 }
+// place d'un véhicule sur sa file, et sa direction (angle rendu). À Miaou Square, il s'écarte pour contourner la place comme à un rond-point :
+// l'écart monte et redescend en douceur ; les vélos, déjà côté trottoir, ne s'écartent qu'une fois passé l'angle
+const GIRO = { ecart: 3.4, auto: 14, velo: 8.5 };
+function voiePos(cr, out) {
+  const z = cr.rd.ax === 'z', u = cr.s - (z ? SQUARE.z : SQUARE.x), l = cr.kind === 'velo' ? GIRO.velo : GIRO.auto; let e = 0, pente = 0;
+  if (Math.abs(u) < l && cr.rd.c === (z ? SQUARE.x : SQUARE.z)) { const c = Math.cos(Math.PI / 2 * u / l); e = GIRO.ecart * c * c; pente = -GIRO.ecart * Math.PI / 2 / l * Math.sin(Math.PI * u / l); }
+  const lane = cr.d * (cr.voie + e);
+  if (z) { out.set(cr.rd.c - lane, 0, cr.s); return Math.atan2(-pente, cr.d); }
+  out.set(cr.s, 0, cr.rd.c + lane); return Math.atan2(cr.d, pente);
+}
 function updateCars(dt) {
   vehiculesDebut();
   cars.forEach((cr, i) => {
     cr.s += cr.d * cr.sp * dt * (cr.go ?? 1); // go : freinage quand le héros est devant (13e-ville-reagit.js)
     if (cr.s > RL || cr.s < -RL) { cr.d = -cr.d; cr.s = Math.max(-RL, Math.min(RL, cr.s)); } // demi-tour au bout de l'île
-    const lane = cr.d * cr.voie, along = cr.rd.ax;
-    QT.setFromAxisAngle(Y, along === 'z' ? (cr.d > 0 ? 0 : Math.PI) : (cr.d > 0 ? Math.PI / 2 : -Math.PI / 2));
-    if (along === 'z') PO.set(cr.rd.c - lane, 0, cr.s); else PO.set(cr.s, 0, cr.rd.c + lane);
+    QT.setFromAxisAngle(Y, voiePos(cr, PO));
     const base = PO.clone();
     cr.x = base.x; cr.z = base.z; cr.q = (cr.q || new THREE.Quaternion()).copy(QT); // (13d s'en sert pour les ombres)
     vehiculePose(cr, base, QT, dt); // modèle 3D (04v)
@@ -1571,7 +1647,73 @@ function updateCity(dt) {
   beacon.visible = Math.sin(T * 3.2) > .2;
   neonRings.forEach((r, k) => r.material.color.setHSL((.5 + .08 * Math.sin(T * .8 + k)) % 1, 1, .45 + .25 * nightAmt));
   for (const [hH, hM] of clockHands) { hH.rotation.z = -(clockH % 12) / 12 * Math.PI * 2; hM.rotation.z = -(clockH % 1) * Math.PI * 2; }
-  updateCars(dt); updatePeds(dt); updateBirds(dt); updateRoofs(dt);
+  PLACE.eau.value = T; for (const m of PLACE.nuit) m.emissiveIntensity = .08 + .55 * nightAmt; updateCars(dt); updatePeds(dt); updateBirds(dt); updateRoofs(dt);
+}
+// ===== ponts : chaussée, lampadaires, balises, noms à l'entrée et barrière du bout (l'ossature est dans 03-ville) =====
+const PONT_NOMS = ['PONT DES MOUSTACHES', 'PONT DU GROS DOS', 'PONT DE LA SIESTE', 'PONT DES NEUF VIES'];
+{
+  const pt = ([u, w, o], s, l, y) => new V3().addScaledVector(u, ISL + s).addScaledVector(w, o + l).setY(y);
+  // --- chaussée : bitume, lignes, trottoirs dallés et joints de dilatation, de l'avenue jusqu'à l'autre rive
+  const P3 = [], SL = [], IX = [], Z0 = -(ISL - EDGE) - .5;
+  for (const b of BRIDGES) for (const [s0, s1] of [[Z0, 0], [0, BR_RAMP], [BR_RAMP, BR_LOIN]]) {
+    const L = s0 < 0 ? 7.6 : 10.7, n = P3.length / 3, sens = pt(b, 1, 0, 0).sub(pt(b, 0, 0, 0)).cross(pt(b, 0, 1, 0).sub(pt(b, 0, 0, 0))).y < 0;
+    for (const [s, l] of [[s0, -L], [s1, -L], [s1, L], [s0, L]]) { P3.push(...pt(b, s, l, brH(s) + .03).toArray()); SL.push(s, l); }
+    IX.push(...(sens ? [n, n + 2, n + 1, n, n + 3, n + 2] : [n, n + 1, n + 2, n, n + 2, n + 3]));
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P3, 3)); g.setAttribute('sl', new THREE.Float32BufferAttribute(SL, 2)); g.setIndex(IX); g.computeVertexNormals();
+  const route = (mat, ordre) => { const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.renderOrder = ordre; scene.add(m); return m; };
+  route(new THREE.ShaderMaterial({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4, uniforms: { ...fogU },
+    vertexShader: 'attribute vec2 sl; varying vec2 q; varying vec3 vW; varying float vF; void main(){ q=sl; vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vec4 mv=viewMatrix*w; vF=-mv.z; gl_Position=projectionMatrix*mv; }',
+    fragmentShader: `uniform vec3 fogCol; uniform float fogNear, fogFar, lum; varying vec2 q; varying vec3 vW; varying float vF;
+      ${FOGF}
+      void main(){ float a=abs(q.y); vec3 c=vec3(.2,.16,.3), blanc=vec3(.85,.8,.95);
+        if(abs(a-.35)<.13) c=vec3(1.,.82,.3);                         // double ligne jaune au milieu
+        if(abs(a-3.9)<.11&&fract(q.x/9.)<.42) c=blanc;                // tirets entre les deux files
+        if(abs(a-7.25)<.1) c=blanc;                                   // rive
+        if(a>7.6){ c=vec3(.5,.44,.64); if(fract(q.x/2.6)<.03||abs(a-9.2)<.04) c=vec3(.4,.34,.53); if(a<8.05) c=vec3(.7,.66,.82); if(a<7.7) c=vec3(.12,.08,.2); } // trottoir et bordure
+        if(q.x>4.&&fract(q.x/30.)<.012) c=vec3(.12,.08,.2);           // joints
+        c*=lum; gl_FragColor=vec4(fogMix(c,fogCol,fogNear,fogFar,vF,vW),1.); }` }), 0);
+  const om = route(new THREE.ShadowMaterial({ color: 0x1a0d3a, opacity: .42, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -8 }), 1); om.receiveShadow = true;
+  // --- lampadaires, tous les 40 m, en quinconce, et balises rouges en haut des pylônes
+  const LP = []; for (const b of BRIDGES) for (let s = 20, k = 0; s < BR_END; s += 40, k++) for (const d of [1, -1]) if (!BR_PYL.some(T => Math.abs(T - s) < 5)) LP.push([b, s, d]);
+  const mat = toon(0x3a2f5e), tete = new THREE.ShaderMaterial({ uniforms: { night: nightU }, vertexShader: 'void main(){ gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.); }', fragmentShader: 'uniform float night; void main(){ gl_FragColor=vec4(mix(vec3(.6,.57,.66),vec3(1.,.88,.6),min(1.,night*1.6)),1.); }' });
+  const mat1 = inst(new THREE.CylinderGeometry(.1, .16, 1, 7), mat, LP.length, 1.5), bras = inst(new THREE.BoxGeometry(.13, .13, 2.2), mat, LP.length, 1.35), lum1 = inst(new THREE.BoxGeometry(.6, .2, 1.1), tete, LP.length, 1.25);
+  const flaque = inst(new THREE.CircleGeometry(4.2, 20), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -12, uniforms: { night: nightU },
+    vertexShader: 'varying vec2 v; void main(){ v=uv-.5; gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.); }', fragmentShader: 'uniform float night; varying vec2 v; void main(){ gl_FragColor=vec4(vec3(1.,.72,.35)*night*.3*smoothstep(.5,.1,length(v)),1.); }' }), LP.length, 0);
+  const plat = new THREE.Quaternion().setFromAxisAngle(new V3(1, 0, 0), -Math.PI / 2);
+  LP.forEach(([b, s, d], i) => { const y = brH(s), n = b[1].clone().multiplyScalar(-d); QT.setFromAxisAngle(Y, Math.atan2(n.x, n.z));
+    mat1.set(i, pt(b, s, d * 10.35, y + 4), Q0, SC.set(1, 8, 1)); bras.set(i, pt(b, s, d * 9.4, y + 7.9), QT, SC.set(1, 1, 1)); lum1.set(i, pt(b, s, d * 8.4, y + 7.75), QT, SC.set(1, 1, 1));
+    if (s >= BR_RAMP) flaque.set(i, pt(b, s, d * 7, y + .05), plat, SC.set(1, 1, 1)); else flaque.set(i, pt(b, s, 0, -60), plat, SC.set(1, 1, 1)); });
+  for (const I of [mat1, bras, lum1, flaque]) I.done();
+  const balise = inst(new THREE.SphereGeometry(.55, 10, 8), new THREE.MeshBasicMaterial({ color: 0xff3a3a }), BRIDGES.length * 4, 1.3); let nb = 0;
+  for (const b of BRIDGES) for (const T of BR_PYL) for (const l of [-13, 13]) balise.set(nb++, pt(b, T, l, BR_HAUT + 3.2), Q0, SC.set(1, 1, 1)); balise.done();
+  // --- panneaux : le nom du pont à l'entrée, la fermeture au bout
+  const panneaux = []; let nP = 0;
+  const panneau = (b, s, y, L, H, dessin, dos) => { // sur la chaussée, tourné vers la ville
+    const cv = document.createElement('canvas'); cv.width = 1024; cv.height = Math.round(1024 * H / L); const t = new THREE.CanvasTexture(cv); t.anisotropy = 8;
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(L, H), new THREE.ShaderMaterial({ uniforms: { ...fogU, im: { value: t } }, vertexShader: 'varying vec2 v; varying float vF; varying vec3 vW; void main(){ v=uv; vec4 w=modelMatrix*vec4(position,1.); vW=w.xyz; vec4 mv=viewMatrix*w; vF=-mv.z; gl_Position=projectionMatrix*mv; }',
+      fragmentShader: `uniform sampler2D im; uniform vec3 fogCol; uniform float fogNear, fogFar, night; varying vec2 v; varying float vF; varying vec3 vW;
+        ${FOGF}
+        void main(){ vec3 c=texture2D(im,v).rgb*(.95-.2*night); gl_FragColor=vec4(fogMix(c,fogCol,fogNear,fogFar,vF,vW),1.); }` }));
+    const n = b[0].clone().multiplyScalar(dos ? 1 : -1); m.position.copy(pt(b, s, 0, y)).addScaledVector(n, .32); m.rotation.y = Math.atan2(n.x, n.z); scene.add(m); panneaux.push([cv, t, dessin]); };
+  const cadre = [], boite = (b, s, l, y, a, h, c, coul) => cadre.push({ pos: pt(b, s, l, y), size: new V3(a, h, c), q: new THREE.Quaternion().setFromUnitVectors(X1, b[0]), c: new THREE.Color(coul) });
+  for (const b of BRIDGES) { const n = nP++;
+    // portique d'entrée, au bout du quai
+    for (const l of [-11.6, 11.6]) boite(b, -4, l, 4.6, .55, 9.2, .55, '#4a3f7a'); boite(b, -4, 0, 9, .5, .5, 23.7, '#4a3f7a'); boite(b, -4, 0, 7.9, .5, 3.3, 15.4, '#2a2250');
+    for (const dos of [0, 1]) panneau(b, -4, 7.9, 15, 2.9, (x, w, h) => { x.fillStyle = '#1f6f5c'; x.fillRect(0, 0, w, h); x.strokeStyle = '#fff'; x.lineWidth = 8; x.beginPath(); x.roundRect(14, 14, w - 28, h - 28, 26); x.stroke();
+      pubMot(x, dos ? 'CENTRE-VILLE' : PONT_NOMS[n], PUB_BANG, 104, w / 2 + 40, h * .4, 760, '#fff', null); pubMot(x, dos ? 'RALENTIR : CHATS EN VOL' : 'L’AUTRE RIVE  640 M', PUB_RUB, 34, w / 2 + 40, h * .76, 700, '#ffd23f', null);
+      x.fillStyle = '#fff'; x.save(); x.translate(92, h / 2); x.scale(46, 46); ENS_DESSIN.patte(x); x.restore(); }, dos);
+    // le bout : barrières de chantier rayées, portique et cônes
+    const E = BR_END; for (const l of [-10.6, 10.6]) boite(b, E, l, BR_DH + 4.2, .6, 8.4, .6, '#4a3f7a'); boite(b, E, 0, BR_DH + 6.6, .5, 3.6, 15.4, '#2a2250'); boite(b, E, 0, BR_DH + 8.2, .5, .5, 21.8, '#4a3f7a');
+    panneau(b, E, BR_DH + 6.6, 15, 3.2, (x, w, h) => { x.fillStyle = '#ff9a1f'; x.fillRect(0, 0, w, h); x.strokeStyle = '#140a26'; x.lineWidth = 10; x.beginPath(); x.roundRect(14, 14, w - 28, h - 28, 26); x.stroke(); pubMot(x, 'PONT FERMÉ', PUB_BANG, 124, w / 2, h * .4, 900, '#140a26', null); pubMot(x, 'UN CHAT DORT SUR LE CHANTIER', PUB_RUB, 42, w / 2, h * .78, 880, '#140a26', null); });
+    for (let k = -3; k <= 3; k++) { for (const y of [.9, 2]) for (let j = 0; j < 4; j++) boite(b, E, k * 3 + (j - 1.5) * .7, BR_DH + y, .25, .7, .7, (j + (y > 1 ? 1 : 0)) % 2 ? '#e8e4f2' : '#d8402f'); for (const j of [-1.2, 1.2]) boite(b, E + .15, k * 3 + j, BR_DH + 1.2, .16, 2.4, .16, '#3a2f5e'); }
+    const B2 = pt(b, E - .5, -11, BR_DH), B3 = pt(b, E + .5, 11, BR_DH + 3.2), f = addB(Math.min(B2.x, B3.x), Math.min(B2.z, B3.z), Math.max(B2.x, B3.x), Math.max(B2.z, B3.z), BR_DH, BR_DH + 3.2); f.bridge = f.guard = true;
+  }
+  boxes(cadre, { NOWIN: '' });
+  const cone = inst(new THREE.ConeGeometry(.34, 1.1, 12), toon(0xff7a1f), BRIDGES.length * 6, 1.18), bague = inst(new THREE.CylinderGeometry(.16, .22, .22, 12), white, BRIDGES.length * 6, 0); let c = 0;
+  for (const b of BRIDGES) for (let k = 0; k < 6; k++) { const q = pt(b, BR_END - 4 - 1.2 * Math.abs(k - 2.5), (k - 2.5) * 2.6, BR_DH + .55); cone.set(c, q, Q0, SC.set(1, 1, 1)); bague.set(c++, q.clone().setY(BR_DH + .62), Q0, SC.set(1, 1, 1)); } cone.done(); bague.done();
+  const peindre = () => { for (const [cv, t, d] of panneaux) { const x = cv.getContext('2d'); x.lineJoin = 'round'; d(x, cv.width, cv.height); t.needsUpdate = true; } };
+  peindre(); Promise.all([document.fonts.load('66px Bangers', 'É').catch(() => {}), document.fonts.load('800 21px Rubik', 'É').catch(() => {})]).then(peindre);
 }
 // ---------- hero ----------
 const hero = new THREE.Group();
@@ -3211,6 +3353,7 @@ const PROMENEURS = { n: 70, rayon: 5 };
     if (Math.hypot(x - PARK.cx, z - PARK.cz) < 40 || L.some(o => Math.hypot(o.x - x, o.z - z) < 7) || B.some(b => b.min.y < 3 && x > b.min.x - 1 && x < b.max.x + 1 && z > b.min.z - 1 && z < b.max.z + 1)) continue;
     L.push({ x, y: 0, z, ph: r() * 6, a: r() * 6, parc: true });
   }
+  for (let k = 0; k < 6; k++) { const a = k * 1.047 + .3 * Math.sin(k * 7), x = SQUARE.x + Math.cos(a) * 4.15, z = SQUARE.z + Math.sin(a) * 4.15; L.push({ x, y: .6, z, ph: k, a: a + Math.PI / 2 * (k % 2 * 2 - 1) * .2 + (k % 3 ? 0 : 3.1), fixe: true }); } // et quelques-uns sur les marches de Miaou Square
   RP.folk.push(...L);
 }
 // les six modèles, dans l'ordre des types (PED_T)
@@ -3251,7 +3394,7 @@ function passantPose(pd, M, dt, o) { // o : go, wk, pk, dk, course, lie, dx, dy,
 const TOIT = { rayon: 1.5, vite: 1.15, vu: 28, loin: 330 }; // rayon : autour de leur place (plus loin, il y a les objets du toit)
 RP.folk.forEach((f, i) => {
   const M = PASSANTS[f.t = i % 6], V = PASSANT_STYLE[['livreur', 'cadre', 'mamie', 'ado', 'ouvrier', 'joggeuse'][f.t]].vestes, a = (i * 2.4) % 6.283; if (!M) return;
-  Object.assign(f, { cVeste: new THREE.Color(V[(i * 5 + 1) % V.length]), cPeau: new THREE.Color().copy(peds[i * 7 % peds.length].skin), cy: (i * .618) % 1, hs: .95 + (i % 5) * .025, sp: TOIT.vite, px: f.x, pz: f.z, tx: f.x + Math.cos(a), tz: f.z + Math.sin(a), pause: 1 + i % 7, go: 0, wk: 0, dk: 0, yaw: f.a, joie: i % 3 === 0 });
+  Object.assign(f, { cVeste: new THREE.Color(V[(i * 5 + 1) % V.length]), cPeau: new THREE.Color().copy(peds[i * 7 % peds.length].skin), cy: (i * .618) % 1, hs: .95 + (i % 5) * .025, sp: TOIT.vite, px: f.x, pz: f.z, tx: f.x + (f.fixe ? 0 : Math.cos(a)), tz: f.z + (f.fixe ? 0 : Math.sin(a)), pause: 1 + i % 7, go: 0, wk: 0, dk: 0, yaw: f.a, joie: i % 3 === 0 });
 });
 function habitantsToits(dt) {
   const cp = camera.position;
@@ -3261,7 +3404,7 @@ function habitantsToits(dt) {
     f.wk += ((vu && !f.joie ? 1 : 0) - f.wk) * Math.min(1, dt * 4); f.dk += ((vu && f.joie ? 1 : 0) - f.dk) * Math.min(1, dt * 5); // il montre le chat du doigt, ou saute de joie
     const ex = f.tx - f.px, ez = f.tz - f.pz, l = Math.hypot(ex, ez); let but = f.yaw, marche = 0;
     if (vu) but = Math.atan2(dx, dz);
-    else if (f.pause > 0) { f.pause -= dt; but = f.a + Math.sin(T * .2 + f.ph) * .5; if (f.pause <= 0) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * (f.parc ? PROMENEURS.rayon : TOIT.rayon), x = f.x + Math.cos(a) * r, z = f.z + Math.sin(a) * r; if (!f.parc || solLibre(f.px, f.pz, x, z, nearB(PVD.la.set(f.x, 0, f.z), 9))) { f.tx = x; f.tz = z; } else f.pause = .2; } }
+    else if (f.pause > 0) { if (!f.fixe) f.pause -= dt; but = f.a + Math.sin(T * .2 + f.ph) * .5; if (f.pause <= 0) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * (f.parc ? PROMENEURS.rayon : TOIT.rayon), x = f.x + Math.cos(a) * r, z = f.z + Math.sin(a) * r; if (!f.parc || solLibre(f.px, f.pz, x, z, nearB(PVD.la.set(f.x, 0, f.z), 9))) { f.tx = x; f.tz = z; } else f.pause = .2; } }
     else if (l < .08) { f.pause = 3 + Math.random() * 7; f.a = Math.random() * 6.283; }
     else { but = Math.atan2(ex, ez); marche = Math.abs(Math.atan2(Math.sin(but - f.yaw), Math.cos(but - f.yaw))) < .5 ? 1 : 0; }
     f.go += (marche - f.go) * Math.min(1, dt * 7); if (marche) { const k = Math.min(l, TOIT.vite * f.go * dt) / l; f.px += ex * k; f.pz += ez * k; }
@@ -3591,6 +3734,69 @@ function cyclistes() { // appelé avec les passants : même modèle que les livr
     if (cr.distV < PASSANT.pose && M.sur < PASSANT.n) { lig = M.D.nf + M.sur++; M.poseVelo(lig, (cr.tour || 0) * 6.283, cr.arret || 0); }
     M.place(VELO_T.m.copy(cr.mat).scale(PVD.s.setScalar(M.H)), cr.distV, lig, cr.cVeste, cr.cPeau);
   }
+}
+// ===== la place de Miaou Square : fontaine à marches, façon Piccadilly Circus, et le chat ailé en statue dorée =====
+// Marches : PLACE_M (03-ville), qu'on monte à pied (10-mouvements). Le bassin, la vasque et la statue sont solides : on peut s'y poser.
+const PLACE = { x: SQUARE.x, z: SQUARE.z, bassin: 2.7, bord: 1.6, vasque: 3.7, socle: 5.05, eau: { value: 0 } };
+// pose de la statue : pour chaque os du chat, sa matrice (3 axes et une position), relevée en jeu au départ d'un bond
+const STATUE_POSE = [[1.074,0.004,-0.03,-0.009,1.059,-0.178,0.029,0.179,1.059,0.007,-0.117,-0.227],[1.074,0.004,-0.03,-0.009,1.059,-0.178,0.029,0.179,1.059,0.007,-0.117,-0.227],[1.074,0.011,-0.023,-0.013,1.071,-0.086,0.022,0.086,1.07,0.009,-0.096,-0.239],[1.074,0.004,-0.03,-0.009,1.059,-0.178,0.029,0.179,1.059,0.007,-0.117,-0.227],[1.064,0.065,-0.129,-0.143,0.314,-1.017,-0.024,1.025,0.32,-0.076,0.761,-0.655],[1.064,0.065,-0.129,-0.143,0.314,-1.017,-0.024,1.025,0.32,-0.076,0.761,-0.655],[1.053,-0.0,-0.213,-0.106,0.932,-0.524,0.185,0.534,0.913,0.094,0.213,-0.255],[1.055,0.003,-0.2,-0.004,1.074,-0.003,0.2,0.003,1.055,0.083,-0.167,-0.267],[1.073,0.002,-0.057,-0.001,1.074,0.017,0.057,-0.017,1.072,0.013,-0.177,-0.263],[1.074,0.017,-0.006,-0.018,1.059,-0.18,0.004,0.18,1.059,0.023,-0.135,-0.224],[1.074,0.011,-0.024,-0.015,1.061,-0.169,0.022,0.169,1.06,0.009,-0.127,-0.227],[1.074,0.011,-0.024,-0.014,1.066,-0.128,0.022,0.128,1.066,0.009,-0.105,-0.235],[1.066,0.13,-0.001,-0.091,0.751,0.763,0.093,-0.757,0.756,-0.035,-0.539,-0.04],[1.058,0.17,0.07,-0.146,0.526,0.925,0.113,-0.921,0.541,-0.062,-0.712,-0.001],[1.071,0.005,-0.081,0.011,1.052,0.214,0.08,-0.214,1.05,0.013,-0.204,-0.227],[1.071,-0.008,-0.075,0.004,1.073,-0.053,0.076,0.052,1.07,0.009,-0.103,-0.315],[1.072,-0.021,-0.064,0.03,1.062,0.155,0.06,-0.156,1.061,0.011,-0.148,-0.276],[1.071,-0.041,0.067,0.008,0.966,0.469,-0.079,-0.468,0.964,-0.022,-0.281,-0.264],[1.065,-0.131,-0.038,0.111,0.661,0.84,-0.079,-0.837,0.669,0.038,-0.555,-0.124],[1.074,0.005,0.031,-0.014,1.025,0.32,-0.028,-0.32,1.025,-0.013,-0.197,-0.289],[1.074,-0.001,-0.005,0.002,1.057,0.19,0.005,-0.19,1.057,0.005,-0.138,-0.319],[1.074,0.005,-0.013,-0.001,1.024,0.323,0.015,-0.323,1.024,0.006,-0.172,-0.299],[1.074,0.01,-0.025,-0.006,1.064,0.145,0.026,-0.145,1.064,-0.0,0.128,-0.364],[1.074,0.01,-0.006,-0.01,1.07,-0.094,0.005,0.094,1.07,0.019,-0.079,-0.269],[1.074,0.017,-0.002,-0.017,1.038,-0.275,-0.002,0.275,1.038,0.027,-0.195,-0.187],[1.072,0.036,-0.053,-0.062,0.805,-0.709,0.016,0.711,0.805,-0.021,-0.293,0.096],[1.073,0.004,-0.053,-0.04,0.758,-0.76,0.034,0.761,0.757,-0.021,-0.357,0.099],[1.073,-0.058,-0.009,0.014,0.401,-0.996,0.057,0.995,0.402,-0.006,-0.694,0.195],[1.074,-0.022,-0.017,-0.003,0.579,-0.905,0.028,0.904,0.579,0.007,-0.596,0.111],[1.074,0.017,-0.011,-0.019,1.057,-0.19,0.008,0.19,1.057,0.02,-0.141,-0.222],[1.069,-0.097,0.033,0.096,0.834,-0.67,0.035,0.67,0.839,0.042,-0.299,0.055],[1.071,-0.078,0.033,0.081,0.816,-0.694,0.025,0.694,0.819,0.039,-0.328,0.054],[1.074,-0.009,0.025,0.026,0.5,-0.95,-0.003,0.951,0.5,0.027,-0.659,0.115],[1.074,-0.005,0.028,0.025,0.687,-0.825,-0.014,0.826,0.687,0.033,-0.542,0.033],[1.074,0.016,-0.004,-0.016,1.06,-0.174,0.002,0.174,1.06,0.024,-0.131,-0.226],[1.074,0.01,-0.025,-0.006,1.064,0.145,0.026,-0.145,1.064,-0.0,0.128,-0.364],[1.074,0.01,-0.025,-0.006,1.064,0.145,0.026,-0.145,1.064,-0.0,0.128,-0.364],[1.074,0.01,-0.025,-0.006,1.064,0.145,0.026,-0.145,1.064,-0.0,0.128,-0.364],[1.074,0.01,-0.025,-0.006,1.064,0.145,0.026,-0.145,1.064,-0.0,0.128,-0.364],[1.074,0.01,-0.025,-0.006,1.064,0.145,0.026,-0.145,1.064,-0.0,0.128,-0.364],[1.074,0.01,-0.025,-0.006,1.064,0.145,0.026,-0.145,1.064,-0.0,0.128,-0.364],[1.074,0.01,-0.025,-0.006,1.064,0.145,0.026,-0.145,1.064,-0.001,0.128,-0.364],[1.074,0.011,-0.007,-0.01,1.063,0.152,0.009,-0.152,1.063,0.017,0.135,-0.365],[1.074,0.01,-0.025,-0.013,1.064,-0.146,0.024,0.146,1.064,0.005,-0.079,-0.23],[1.074,0.01,-0.026,-0.013,1.064,-0.145,0.024,0.145,1.064,0.004,-0.079,-0.231],[1.074,0.011,-0.022,-0.014,1.063,-0.154,0.02,0.154,1.063,0.008,-0.084,-0.225],[1.074,0.01,-0.025,-0.013,1.064,-0.149,0.024,0.149,1.063,0.005,-0.081,-0.229],[1.074,0.01,-0.025,-0.013,1.064,-0.148,0.023,0.148,1.064,0.005,-0.08,-0.229],[1.074,0.009,-0.028,-0.013,1.062,-0.157,0.027,0.157,1.062,0.002,-0.086,-0.223],[1.074,-0.005,0.028,0.025,0.687,-0.825,-0.014,0.826,0.687,0.033,-0.542,0.033],[1.074,-0.022,-0.017,-0.003,0.579,-0.905,0.028,0.904,0.579,0.007,-0.596,0.111],[1.074,-0.005,0.028,0.025,0.687,-0.825,-0.014,0.826,0.687,0.033,-0.542,0.033],[1.074,-0.022,-0.017,-0.003,0.579,-0.905,0.028,0.904,0.579,0.007,-0.596,0.111]], STATUE_AILE = [0.023, 0.138, 0.505];
+{
+  const G = new THREE.Group(); G.position.set(PLACE.x, 0, PLACE.z); scene.add(G);
+  const pierre = toon(0x675d85), claire = toon(0x756b94), bronze = toon(0x2f7f72), or = toon(0xc98c2c), orChat = toon(0xc98c2c);
+  for (const m of [or, orChat]) m.emissive.set(0xa8661a); bronze.emissive.set(0x1c5a50); pierre.emissive.set(0x3a3260); claire.emissive.set(0x3a3260); PLACE.nuit = [or, orChat, bronze, pierre, claire]; // éclairée la nuit (03b)
+  const encre = new THREE.MeshBasicMaterial({ color: 0x140a26, side: THREE.BackSide });
+  const pose = (geo, mat, y, ep = .07) => { // un volume et son trait d'encre, gonflé le long des normales
+    const m = new THREE.Mesh(geo, mat); m.position.y = y; m.castShadow = true; G.add(m);
+    if (ep) { const e = geo.clone(), P = e.attributes.position, N = e.attributes.normal; for (let i = 0; i < P.count; i++) P.setXYZ(i, P.getX(i) + N.getX(i) * ep, P.getY(i) + N.getY(i) * ep, P.getZ(i) + N.getZ(i) * ep);
+      const K = geo.userData.encre; if (K) e.setIndex(Array.from(geo.index.array).reduce((o, _, i, a) => { if (i % 3 === 0 && K[a[i]] && K[a[i + 1]] && K[a[i + 2]]) o.push(a[i], a[i + 1], a[i + 2]); return o; }, [])); // (ni moustaches ni intérieur de la gueule)
+      m.add(new THREE.Mesh(e, encre)); }
+    return m; };
+  const tour = (pts, n = 48) => new THREE.LatheGeometry(pts.map(q => new THREE.Vector2(q[0], q[1])), n);
+  // les marches, chacune avec un nez plus clair
+  PLACE_M.forEach(([r, y], i) => { pose(tour([[r, y - .3], [r, y - .07], [r + .05, y - .06], [r + .05, y], [0, y]]), i % 2 ? claire : pierre, 0, i ? .035 : .07); });
+  // bassin rond à rebord bombé, colonne en balustre, vasque, socle
+  const b = PLACE.bassin, yb = PLACE.bord;
+  pose(tour([[b + .12, .9], [b + .12, 1.05], [b - .08, 1.12], [b - .1, yb - .22], [b + .1, yb - .16], [b + .14, yb - .05], [b + .06, yb], [b - .3, yb], [b - .34, 1.0]]), pierre, 0);
+  pose(tour([[.95, .9], [.95, 1.75], [.8, 1.85], [.42, 2.05], [.34, 2.4], [.55, 2.85], [.42, 3.15], [.5, 3.3]], 32), bronze, 0, .05);
+  pose(tour([[.45, 3.25], [1.1, 3.35], [1.55, 3.6], [1.62, PLACE.vasque], [1.5, PLACE.vasque + .02], [1.35, 3.55], [.3, 3.5]], 40), bronze, 0, .05);
+  pose(tour([[.5, 3.5], [.5, 3.8], [.32, 3.95], [.3, 4.25], [.5, 4.4], [.5, 4.5], [0, 4.5]], 32), bronze, 0, .05);
+  const gemmes = 8; for (let k = 0; k < gemmes; k++) { const a = (k + .5) / gemmes * 6.283, m = pose(new THREE.SphereGeometry(.13, 10, 8), or, 1.36, .03); m.position.set(Math.cos(a) * (b + .02), 1.3, Math.sin(a) * (b + .02)); } // clous dorés autour du bassin
+  // l'eau : deux nappes, et huit filets qui tombent de la vasque
+  for (const [r, y] of [[b - .3, yb - .12], [1.4, PLACE.vasque - .06]]) { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 40), water.material); m.rotation.x = -Math.PI / 2; m.position.y = y; G.add(m); }
+  const jet = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: PLACE.eau, lum: lumU }, vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+    fragmentShader: 'uniform float t,lum; varying vec2 vU; void main(){ float s=step(.45,fract(vU.x*5.-t*2.2+sin(vU.y*6.283)*.18)); gl_FragColor=vec4(mix(vec3(.45,.82,1.),vec3(.95,.99,1.),s)*min(1.,.35+lum*.6),.6+.3*s); }' });
+  for (let k = 0; k < 8; k++) { const a = k / 8 * 6.283, P = []; for (let i = 0; i <= 8; i++) { const u = i / 8, d = 1.58 + .55 * u; P.push(new V3(Math.cos(a) * d, PLACE.vasque - .02 - 2.2 * u * u, Math.sin(a) * d)); } G.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(P), 10, .075, 6), jet)); }
+  // la statue : une pelote dorée, et le chat du jeu qui s'élance dessus, avec des ailes
+  const pel = pose(new THREE.SphereGeometry(.5, 24, 16), or, 4.92, .04); for (let k = 0; k < 7; k++) { const f = new THREE.Mesh(new THREE.TorusGeometry(.5, .03, 6, 32), bronze); f.rotation.set(k * .9, k * 1.3, 0); pel.add(f); }
+  let peau = null; chatG.traverse(o => { if (o.isSkinnedMesh && !peau) peau = o; });
+  if (peau) {
+    const g0 = peau.geometry, P = g0.attributes.position, N = g0.attributes.normal, I = g0.attributes.skinIndex, Wt = g0.attributes.skinWeight, n = P.count, A = new Float32Array(n * 3), B2 = new Float32Array(n * 3), v3 = [0, 0, 0], w3 = [0, 0, 0];
+    const poids = k => ['getX', 'getY', 'getZ', 'getW'][k];
+    for (let i = 0; i < n; i++) { v3.fill(0); w3.fill(0); const x = P.getX(i), y = P.getY(i), z = P.getZ(i), a = N.getX(i), c = N.getY(i), d = N.getZ(i);
+      for (let k = 0; k < 4; k++) { const w = Wt[poids(k)](i), M = STATUE_POSE[I[poids(k)](i)]; if (!w || !M) continue; for (let j = 0; j < 3; j++) { v3[j] += w * (M[j] * x + M[3 + j] * y + M[6 + j] * z + M[9 + j]); w3[j] += w * (M[j] * a + M[3 + j] * c + M[6 + j] * d); } }
+      const l = Math.hypot(...w3) || 1; for (let j = 0; j < 3; j++) { A[i * 3 + j] = v3[j]; B2[i * 3 + j] = w3[j] / l; } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(A, 3)); g.setAttribute('normal', new THREE.BufferAttribute(B2, 3)); g.setIndex(g0.index); g.setAttribute('uv', g0.attributes.uv);
+    { const K = g0.attributes.inkW; if (K) g.userData.encre = Array.from({ length: n }, (_, i) => K.getX(i) > .94); }
+    // le pelage peint sert de gravure : sombre = creux, clair = or poli (yeux, truffe et rayures se lisent)
+    orChat.map = peau.material.map; orChat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'float gr = dot(texture2D(map, vUv).rgb, vec3(.35, .5, .15)); diffuseColor.rgb *= mix(.42, 1.18, smoothstep(.08, .62, gr));').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance *= mix(.4, 1., smoothstep(.08, .62, gr));'); };
+    g.rotateX(-.62); g.scale(1.25, 1.25, 1.25); g.computeBoundingBox(); // redressé : il s'élance vers le ciel
+    let bas = 1e9, bi = 0; for (let i = 0; i < n; i++) if (A[i * 3 + 1] < bas) { bas = A[i * 3 + 1]; bi = i; }
+    const px = A[bi * 3], py = bas, pz = A[bi * 3 + 2], chat = pose(g, orChat, 0, .028); // (le trait recule derrière la peau : il ne reste que le contour)
+    { const e = encre.clone(); e.onBeforeCompile = q => { q.vertexShader = q.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n { vec4 rec = mvPosition; rec.xyz *= 1. + .3 / length(rec.xyz); gl_Position = projectionMatrix * rec; }'); }; e.customProgramCacheKey = () => 'statue-encre'; chat.children[0].material = e; }
+    chat.position.set(-px * .5, 5.36 - py, -pz); // la patte arrière la plus basse sur la pelote
+    // ailes : une forme découpée en plumes, inclinée vers l'arrière
+    const F = new THREE.Shape(); F.moveTo(0, 0); F.bezierCurveTo(.1, .55, .5, 1.05, 1.25, 1.35); F.quadraticCurveTo(1.7, 1.5, 2.0, 1.42);
+    let ax = 2.0, ay = 1.42; for (const [x, y] of [[1.72, .98], [1.42, .62], [1.1, .3], [.76, .04], [.4, -.16], [.05, -.22]]) { F.quadraticCurveTo((ax + x) / 2 + .2, (ay + y) / 2 - .2, x, y); ax = x; ay = y; } F.closePath();
+    const ga = new THREE.ExtrudeGeometry(F, { depth: .05, bevelEnabled: true, bevelThickness: .03, bevelSize: .03, bevelSegments: 1, curveSegments: 6 }), ch = new V3(...STATUE_AILE).applyAxisAngle(new V3(1, 0, 0), -.62).multiplyScalar(1.25);
+    for (const s of [-1, 1]) { const m = pose(s > 0 ? ga : ga.clone().scale(-1, 1, 1), or, 0, 0); if (s < 0) { const ix = m.geometry.index, q = m.geometry; if (ix) { for (let i = 0; i < ix.count; i += 3) { const t = ix.getX(i); ix.setX(i, ix.getX(i + 2)); ix.setX(i + 2, t); } } else for (const at of Object.values(q.attributes)) for (let i = 0; i < at.count; i += 3) for (let j = 0; j < at.itemSize; j++) { const t = at.array[i * at.itemSize + j]; at.array[i * at.itemSize + j] = at.array[(i + 2) * at.itemSize + j]; at.array[(i + 2) * at.itemSize + j] = t; } }
+      const o = new THREE.Mesh(m.geometry, encre); o.scale.set(1.05, 1.05, 2.2); o.position.set(-s * .04, -.02, -.03); m.add(o);
+      m.position.set(chat.position.x + ch.x + s * .16, chat.position.y + ch.y + .3, chat.position.z + ch.z - .1); m.rotation.set(-.35, s * .5, 0); }
+    G.userData.chat = chat;
+  }
+  G.rotation.y = 0; G.traverse(o => { if (o !== G) { o.updateMatrix(); o.matrixAutoUpdate = false; } });
+  // solides : le bassin (rond, en trois boîtes), la vasque, le socle et la statue
+  for (const [a, c] of [[2.75, 1.1], [1.1, 2.75], [1.98, 1.98]]) addB(PLACE.x - a, PLACE.z - c, PLACE.x + a, PLACE.z + c, 0, yb);
+  addB(PLACE.x - .5, PLACE.z - .5, PLACE.x + .5, PLACE.z + .5, 0, 5.3); addB(PLACE.x - 1.35, PLACE.z - 1.35, PLACE.x + 1.35, PLACE.z + 1.35, 3.3, PLACE.vasque);
 }
 // ---------- rings ----------
 const RINGS = 30, rings = [];
@@ -4210,6 +4416,7 @@ function rampH(r, x, z) { const u = r.ax === 'x' ? x : z, k = Math.min(1, Math.m
 function floorStep() {
   const feet = p.y - R; let h = -1;
   if (feet < CURB + .7) for (const b of WALKS) if (p.x > b.min.x && p.x < b.max.x && p.z > b.min.z && p.z < b.max.z) { h = CURB; break; }
+  if (feet < 1.6) h = placeH(p.x, p.z) || h; // les marches de Miaou Square
   for (const r of RAMPS) {
     if (p.x < r.x0 - .7 || p.x > r.x1 + .7 || p.z < r.z0 - .7 || p.z > r.z1 + .7) continue;
     const rh = rampH(r, p.x, p.z), inside = p.x > r.x0 && p.x < r.x1 && p.z > r.z0 && p.z < r.z1;
@@ -4251,7 +4458,7 @@ function collide(dt = 1 / 180) {
   CORPS.k = grounded && !sliding && !anchor ? Math.min(1, CORPS.k + dt * 4) : Math.min(1, Math.max(0, CORPS.k + (CORPS.serre ? 1 : -1) * dt * CORPS.vite)); CORPS.serre = false; CORPS.n.set(0, 0, 0); // (serre : coincé entre deux murs, il reste mince)
   grounded = false; wallN = null; groundMover = null; bumpB = null;
   // au-delà du quai, c'est la mer : on tient sur les ponts et les bateaux, sinon on tombe à l'eau
-  const atBridge = BRIDGES.some(([u, w, o]) => Math.abs(p.dot(w) - o) < 14 && p.dot(u) > 0), sea = Math.max(Math.abs(p.x), Math.abs(p.z)) > ISL - .3;
+  const atBridge = BRIDGES.some(([u, w, o]) => Math.abs(p.dot(w) - o) < 22 && p.dot(u) > 0), sea = Math.max(Math.abs(p.x), Math.abs(p.z)) > ISL - .3;
   if (sea) { if (p.y < -2.6) plouf(); }
   else if (p.y < R) { p.y = R; landFloor(); }
   floorStep(); const plat = grounded; let bord = null, plein = plat; dessusB = null; const vx0 = v.x, vz0 = v.z;
@@ -5856,7 +6063,7 @@ for (let i = 0; i < 36; i++) {
   };
   PED_POOL.push(b);
 }
-const carPos = (cr, out) => { const lane = cr.d * cr.voie; return cr.rd.ax === 'z' ? out.set(cr.rd.c - lane, 0, cr.s) : out.set(cr.s, 0, cr.rd.c + lane); };
+const carPos = (cr, out) => { voiePos(cr, out); return out; };
 const cTmp = new V3();
 function sonnette(d) { // sonnette de vélo : deux coups clairs
   const vol = .07 * Math.max(.15, 1 - d / 45); for (const t of [0, .16]) { tn(2350, .5, vol, 'sine', t); tn(3520, .3, vol * .5, 'sine', t); }

@@ -81,9 +81,12 @@ const SQUARE = { x: P * 1.5, z: -P / 2 }, SQ_R = 15; // SQ_R : du milieu de la r
 const ECRANS = [
   [1, 0, -74, 25, 20, 30, 'film'], [1, 0, -74, 52, 20, 20, 'fm'], [1, 0, -17.5, 16, 27, 13.5, 'square'], [1, 0, -17.5, 42, 22, 33, 'mode'], [1, 0, -109, 20, 28, 14, 'burger'],
   [0, 1, 116, 23, 18, 27, 'parfum'], [0, 1, 116, 48, 18, 18, 'lune'], [0, 1, 166, 13.5, 18, 9, 'soda'], [0, 1, 166, 34, 18, 27, 'hotel'], [0, 1, 94, 23, 16, 24, 'assur'], [0, 1, 188, 17, 16, 8, 'metro'],
-  [0, -1, 111.5, 17, 27, 13.5, 'pattes'], [0, -1, 111.5, 34, 26, 13, 'soda'], [0, -1, 166, 24, 18, 27, 'assur'], [0, -1, 166, 49, 18, 18, 'poil'], [0, -1, 188, 15, 16, 8, 'laine'],
-  [-1, 0, -79, 17, 28, 14, 'burger'], [-1, 0, -79, 40, 26, 26, 'lune'], [-1, 0, -20, 27, 22, 33, 'film'], [-1, 0, 15, 19, 28, 14, 'metro'],
+  [0, -1, 111.5, 17, 27, 13.5, 'pattes'], [0, -1, 111.5, 34, 26, 13, 'vols'], [0, -1, 166, 24, 18, 27, 'lait'], [0, -1, 166, 49, 18, 18, 'poil'], [0, -1, 188, 15, 16, 8, 'laine'],
+  [-1, 0, -79, 17, 28, 14, 'banque'], [-1, 0, -79, 40, 26, 26, 'souris'], [-1, 0, -20, 27, 22, 33, 'griffe'], [-1, 0, 15, 19, 28, 14, 'lac'],
 ].map(([nx, nz, u, y, w, h, pub]) => ({ nx, nz, u, y, w, h, pub, x: nx ? SQUARE.x - nx * SQ_R : u, z: nz ? SQUARE.z - nz * SQ_R : u }));
+// la place au milieu du carrefour, façon rond-point : des marches rondes [rayon, hauteur] autour d'une fontaine (04w), que les véhicules contournent
+const PLACE_M = [[5.2, .3], [4.5, .6], [3.8, .9]];
+const placeH = (x, z) => { const d = Math.hypot(x - SQUARE.x, z - SQUARE.z); let h = 0; if (d < 5.2) for (const [r, y] of PLACE_M) if (d < r) h = y; return h; };
 // ce point est-il sous un écran ? (ni clim, ni balcon, ni enseigne à cet endroit)
 const sousEcran = (x, y, z, m = 1.5) => ECRANS.some(e => Math.abs(y - e.y) < e.h / 2 + m && (e.nx ? Math.abs(x - e.x) < 2.5 && Math.abs(z - e.u) < e.w / 2 + m : Math.abs(z - e.z) < 2.5 && Math.abs(x - e.u) < e.w / 2 + m));
 // jour / nuit : luminosité générale et part de nuit (fenêtres allumées, néons), réglées par le cycle (03b-ville-vivante.js)
@@ -264,51 +267,81 @@ const BRIDGES = [
   [new V3(0, 0, 1), new V3(1, 0, 0), -4.5 * P]
 ];
 const X1 = new V3(1, 0, 0);
-// ponts suspendus : une rampe monte du quai jusqu'au tablier, à 24 au-dessus de l'eau (les bateaux passent dessous),
-// deux pylônes, câbles porteurs et suspentes. Tangibles jusqu'à la barrière (pont fermé, au-dessus de la mer) :
-// on y court, on grimpe aux pylônes, on y accroche la laine. On peut tomber du tablier : PLOUF.
-const BR_DH = 24, BR_RAMP = 150, BR_END = 640;
+// ponts suspendus, d'une rive à l'autre : une rampe sur piles monte du quai jusqu'au tablier, à 24 au-dessus de l'eau (les bateaux
+// tournent entre les ponts), deux pylônes sur leurs piles de pierre, câbles porteurs ancrés dans un massif sur chaque rive, suspentes,
+// poutre en treillis sous le tablier. Chaussée, lampadaires et panneaux : 03b3. Tangibles jusqu'à la barrière (pont fermé, au ras de la
+// rive d'en face) : on y court, on grimpe aux pylônes, on y accroche la laine. On peut tomber du tablier : PLOUF.
+const BR_DH = 24, BR_RAMP = 150, BR_END = 640, BR_LOIN = 1400, BR_PYL = [180, 480], BR_HAUT = 92; // BR_HAUT : sommet des pylônes
 const brH = s => s < BR_RAMP ? BR_DH * Math.max(0, s) / BR_RAMP : BR_DH; // hauteur du dessus du tablier
-const BR_ZAX = new V3(0, 0, 1);
+// câble porteur : travées de rive légèrement creusées, grande courbe au milieu
+const brCable = s => { const [a, b] = BR_PYL, h = BR_HAUT - 2, bas = 31, m = (a + b) / 2; if (s >= a && s <= b) return bas + (h - bas) * ((s - m) / (b - m)) ** 2;
+  const u = s < a ? s / a : (BR_END + 20 - s) / (BR_END + 20 - b), pied = s < a ? 5 : BR_DH + 3; return pied + (h - pied) * u - 26 * u * (1 - u); };
+const BR_ZAX = new V3(0, 0, 1), fins = []; // fins : pièces minces (garde-corps, treillis lointain), sans trait d'encre
 for (const [u, w, o] of BRIDGES) {
   const at = (s, l, y) => new V3().addScaledVector(u, ISL + s).addScaledVector(w, o + l).setY(y);
-  const q = new THREE.Quaternion().setFromUnitVectors(X1, u);
+  const q = new THREE.Quaternion().setFromUnitVectors(X1, u), ROUGE = '#d2492f', SOMBRE = '#a83a2c', PIERRE = '#a79dc2', PIERRE2 = '#c3bada', POUTRE = '#4a3f7a';
   const box = (s0, s1, l0, l1, y0, y1) => { const a = at(s0, l0, y0), b = at(s1, l1, y1); const bb = addB(Math.min(a.x, b.x), Math.min(a.z, b.z), Math.max(a.x, b.x), Math.max(a.z, b.z), Math.min(y0, y1), Math.max(y0, y1), new THREE.Color('#3d3566')); bb.bridge = true; return bb; };
-  // rampe (dessin incliné + rampe de marche) puis tablier plat
-  const ang = Math.atan2(BR_DH, BR_RAMP), qr = q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(BR_ZAX, ang)), rl = Math.hypot(BR_RAMP, BR_DH);
-  const rc = at(BR_RAMP / 2, 0, BR_DH / 2).addScaledVector(new V3(0, 1, 0), -1.2 / Math.cos(ang));
-  prop(rc, new V3(rl, 2.4, 22), '#3d3566', qr);
-  for (const l of [-11.2, 11.2]) prop(at(BR_RAMP / 2, l, BR_DH / 2 + .7), new V3(rl, .9, .5), '#ff4f8b', qr); // garde-corps de la rampe
+  const barre = (a, b, ep, c, fin, la = ep) => { const d = b.clone().sub(a), L = d.length(); (fin ? fins : props).push({ pos: a.clone().add(b).multiplyScalar(.5), size: new V3(L, ep, la), q: new THREE.Quaternion().setFromUnitVectors(X1, d.normalize()), c: new THREE.Color(c) }); };
+  // --- rampe (dessin incliné + rampe de marche) puis tablier plat
+  const ang = Math.atan2(BR_DH, BR_RAMP), qr = q.clone().multiply(new THREE.Quaternion().setFromAxisAngle(BR_ZAX, ang)), rl = Math.hypot(BR_RAMP, BR_DH), L1 = BR_LOIN - BR_RAMP, mi = (BR_LOIN + BR_RAMP) / 2;
+  prop(at(BR_RAMP / 2, 0, BR_DH / 2 - .6), new V3(rl, 1.2, 22), '#3d3566', qr);
+  prop(at(mi, 0, BR_DH - .6), new V3(L1, 1.2, 22), '#3d3566', q);
+  for (const l of [-10.9, 10.9]) { prop(at(BR_RAMP / 2, l, BR_DH / 2 - 1), new V3(rl, 2.2, .7), ROUGE, qr); prop(at(mi, l, BR_DH - 1), new V3(L1, 2.2, .7), ROUGE, q); } // longerons
   const a0 = at(0, -11, 0), a1 = at(BR_RAMP, 11, 0), ua = Math.abs(u.x) > .5 ? 'x' : 'z';
   RAMPS.push({ x0: Math.min(a0.x, a1.x), x1: Math.max(a0.x, a1.x), z0: Math.min(a0.z, a1.z), z1: Math.max(a0.z, a1.z), ax: ua, uLo: at(0, 0, 0)[ua], uHi: at(BR_RAMP, 0, 0)[ua], hLo: 0, hHi: BR_DH });
-  prop(at(775, 0, BR_DH - 1.2), new V3(1250, 2.4, 22), '#3d3566', q);
-  box(BR_RAMP - .5, BR_END + 4, -11, 11, BR_DH - 2.4, BR_DH).guard = true; // pas de saut en arrivant en haut de la rampe
-  for (const l of [-11.2, 11.2]) { prop(at(775, l, BR_DH + .7), new V3(1250, .9, .5), '#ff4f8b', q); box(BR_RAMP, BR_END, l - .25, l + .25, BR_DH, BR_DH + 1.3).guard = true; }
-  prop(at(775, 0, BR_DH + .02), new V3(1250, .05, .35), '#ffd23f', q); // ligne médiane
-  // piles sous la rampe et le tablier
-  for (const s0 of [60, 120, 190, 400, 600]) for (const l of [-8, 8]) prop(at(s0, l, (brH(s0) - 2.4 - 2) / 2 - 2 + 2), new V3(2.2, brH(s0) - 2.4 + 2, 2.2), '#5b5486');
-  // barrière au-dessus de la mer : pont fermé (on ne va pas plus loin que la course)
-  for (let k = -4; k <= 4; k++) prop(at(BR_END, k * 2.4, BR_DH + 1.6), new V3(1, 3.2, 2.2), k % 2 ? '#ffd23f' : '#ff4f8b', q);
-  prop(at(BR_END, -11.5, BR_DH + 4), new V3(.8, 8, .8), '#ffd23f'); prop(at(BR_END, 11.5, BR_DH + 4), new V3(.8, 8, .8), '#ffd23f');
-  prop(at(BR_END, 0, BR_DH + 7.6), new V3(.6, 1.4, 23.8), '#ff4f8b', q);
-  box(BR_END - .6, BR_END + .6, -11, 11, BR_DH, BR_DH + 3.2).guard = true;
-  // pylônes (tangibles : on y grimpe), traverses au-dessus du tablier
-  for (const T of [260, 760]) {
-    for (const l of [-13, 13]) { prop(at(T, l, 62), new V3(5, 128, 5), '#e0533d', q); box(T - 2.5, T + 2.5, l - 2.5, l + 2.5, -2, 126); }
-    prop(at(T, 0, 118), new V3(5, 6, 31), '#e0533d', q); box(T - 2.5, T + 2.5, -15.5, 15.5, 115, 121);
-    prop(at(T, 0, 52), new V3(4, 4, 31), '#e0533d', q); box(T - 2, T + 2, -15.5, 15.5, 50, 54);
+  box(BR_RAMP - .5, BR_END + 4, -11, 11, BR_DH - 6.2, BR_DH).guard = true; // pas de saut en arrivant en haut de la rampe
+  for (const l of [-11.2, 11.2]) box(BR_RAMP, BR_END, l - .25, l + .25, BR_DH, BR_DH + 1.3).guard = true;
+  // --- garde-corps ajourés : trois lisses et des potelets
+  for (const l of [-11, 11]) {
+    for (const [y, e] of [[1.25, .16], [.85, .07], [.45, .07]]) { barre(at(0, l, y), at(BR_RAMP, l, BR_DH + y), e, ROUGE, true); barre(at(BR_RAMP, l, BR_DH + y), at(BR_LOIN, l, BR_DH + y), e, ROUGE, true); }
+    for (let s = 0; s <= 720; s += 3) fins.push({ pos: at(s, l, brH(s) + .62), size: new V3(.14, 1.25, .14), q: Q0, c: new THREE.Color(ROUGE) });
   }
-  // câbles porteurs (du quai au sommet des pylônes, la grande courbe au milieu) et suspentes jusqu'au tablier
-  const hg = s => s < 260 ? 6 + s / 260 * 118 : s < 760 ? 34 + 90 * ((s - 510) / 250) ** 2 : 124 - (s - 760) / 500 * (124 - BR_DH - 6);
-  for (const l of [-12, 12]) for (let s = 0; s < 1260; s += 20) {
-    const a = at(s, l, hg(s)), b = at(s + 20, l, hg(s + 20)), d = b.clone().sub(a), len = d.length();
-    prop(a.clone().add(b).multiplyScalar(.5), new V3(len + .4, .7, .7), '#f2e6ff', new THREE.Quaternion().setFromUnitVectors(X1, d.normalize()));
-    const dh = brH(s), hh = hg(s) - dh;
-    if (s % 20 === 0 && s > 0 && hh > 1.5) prop(at(s, l, dh + hh / 2), new V3(.3, hh, .3), '#f2e6ff');
+  // --- poutre en treillis sous le tablier plat
+  for (const l of [-10.4, 10.4]) {
+    prop(at((BR_RAMP + BR_END) / 2, l, BR_DH - 5.8), new V3(BR_END - BR_RAMP, .7, .7), SOMBRE, q);
+    for (let s = BR_RAMP, k = 0; s <= BR_END; s += 10, k++) { prop(at(s, l, BR_DH - 3.8), new V3(.5, 3.8, .5), SOMBRE, q); if (s < BR_END) barre(at(s, l, k % 2 ? BR_DH - 2 : BR_DH - 5.6), at(s + 10, l, k % 2 ? BR_DH - 5.6 : BR_DH - 2), .45, SOMBRE); }
+  }
+  for (let s = BR_RAMP; s <= BR_END; s += 20) prop(at(s, 0, BR_DH - 5.8), new V3(.6, .6, 20.8), SOMBRE, q);
+  // --- culée et massifs d'ancrage sur le quai (le câble y plonge), puis sur la rive d'en face
+  prop(at(9, 0, -2.6), new V3(18, 5, 24.5), PIERRE, q);
+  for (const l of [-14.2, 14.2]) {
+    prop(at(6, l, 1), new V3(15, 13, 5.2), PIERRE, q); prop(at(4.5, l, 8.1), new V3(9, 1.4, 5.8), PIERRE2, q); prop(at(6, l, -4), new V3(17, 5, 6.4), PIERRE2, q);
+    box(-1.5, 13.5, l - 2.6, l + 2.6, -6, 7.5); box(0, 9, l - 2.9, l + 2.9, 7.4, 8.8);
+    prop(at(BR_END + 24, l, BR_DH / 2 + 1), new V3(20, BR_DH + 10, 6), PIERRE, q);
+  }
+  // --- piles de la rampe, puis du viaduc sur l'autre rive : deux fûts et un chevêtre
+  for (const s0 of [36, 66, 96, 126, 150, BR_END, 700, 780, 860, 940, 1020, 1100, 1180, 1260, 1340]) {
+    const h = brH(s0) - (s0 === 150 || s0 === BR_END ? 6.2 : 1.6), e = s0 < 60 ? 1 : 2.2;
+    prop(at(s0, 0, h - e / 2), new V3(3, e, 21), PIERRE2, q);
+    for (const l of [-7.5, 7.5]) { prop(at(s0, l, (h - e - 7) / 2), new V3(2.4, h - e + 7, 3), PIERRE, q); prop(at(s0, l, -1.6), new V3(4.2, 2.6, 4.8), PIERRE2, q); if (s0 < BR_END) box(s0 - 1.2, s0 + 1.2, l - 1.5, l + 1.5, -6, h); }
+  }
+  // --- pylônes (tangibles : on y grimpe) : pile de pierre, jambes nervurées, bagues, traverses, croix sous le tablier
+  for (const T of BR_PYL) {
+    prop(at(T, 0, -2.5), new V3(9, 7, 34), PIERRE, q); box(T - 4.5, T + 4.5, -17, 17, -6, 1);
+    for (const l of [-13, 13]) {
+      prop(at(T, l, 2.6), new V3(8, 3.2, 8), PIERRE2, q); box(T - 4, T + 4, l - 4, l + 4, 1, 4.2);
+      prop(at(T, l, BR_HAUT / 2), new V3(5, BR_HAUT, 5), ROUGE, q); box(T - 2.5, T + 2.5, l - 2.5, l + 2.5, -2, BR_HAUT);
+      for (const k of [-1.35, 1.35]) { prop(at(T, l + k, BR_HAUT / 2 + 2), new V3(5.24, BR_HAUT - 8, .8), SOMBRE, q); prop(at(T + k, l, BR_HAUT / 2 + 2), new V3(.8, BR_HAUT - 8, 5.24), SOMBRE, q); } // nervures
+      for (const y of [15, 47, 70]) prop(at(T, l, y), new V3(5.5, 1.3, 5.5), ROUGE, q);
+      prop(at(T, l, BR_HAUT + .5), new V3(6.2, 1.4, 6.2), ROUGE, q); prop(at(T, l, BR_HAUT + 1.9), new V3(3.4, 1.8, 3.4), SOMBRE, q); box(T - 3.1, T + 3.1, l - 3.1, l + 3.1, BR_HAUT - .2, BR_HAUT + 1.2);
+    }
+    for (const [y, h] of [[52, 4], [BR_HAUT - 6, 6], [71, 3]]) { // traverses, avec leurs goussets
+      prop(at(T, 0, y), new V3(4, h, 22), ROUGE, q); prop(at(T, 0, y), new V3(4.24, h * .4, 21), SOMBRE, q); box(T - 2, T + 2, -15.5, 15.5, y - h / 2, y + h / 2);
+      for (const l of [-1, 1]) barre(at(T, l * 10.6, y - h / 2 - 3.2), at(T, l * 7, y - h / 2 + .2), 1.1, ROUGE, false, 3);
+    }
+    for (const k of [-1, 1]) barre(at(T, -10.8 * k, 3.6), at(T, 10.8 * k, BR_DH - 7), 1.3, ROUGE); prop(at(T, 0, BR_DH - 7.2), new V3(4, 1.8, 22), ROUGE, q); // croix
+  }
+  // --- câbles porteurs et suspentes
+  const S1 = BR_END + 20;
+  for (const l of [-12.4, 12.4]) for (let s = 0; s < S1; s += 10) {
+    barre(at(s, l, brCable(s)), at(s + 10.3, l, brCable(s + 10.3)), .75, ROUGE);
+    const dh = brH(s) - .4, hh = brCable(s) - dh;
+    if (s > 10 && hh > 1.5 && !BR_PYL.some(T => Math.abs(T - s) < 6)) { fins.push({ pos: at(s, l, dh + hh / 2), size: new V3(.17, hh, .17), q: Q0, c: new THREE.Color('#e6b9b0') }); prop(at(s, l * .955, dh), new V3(.9, .7, 1.7), SOMBRE, q); }
     // point d'accroche pour la laine : une boîte invisible autour du câble (on la traverse, la caméra l'ignore)
-    if (s < 900) { const y0 = Math.min(hg(s), hg(s + 20)) - 1.2, y1 = Math.max(hg(s), hg(s + 20)) + 1.2, c = box(s, s + 20, l - 1.2, l + 1.2, y0, y1); c.noCol = true; c.cable = true; }
+    if (s % 20 === 0) { const y0 = Math.min(brCable(s), brCable(s + 20)) - 1.2, y1 = Math.max(brCable(s), brCable(s + 20)) + 1.2, c = box(s, s + 20, l - 1.2, l + 1.2, y0, y1); c.noCol = true; c.cable = true; }
   }
 }
+boxes(fins, { NOWIN: '' }, fogU, false);
 const propBM = boxes(props, { NOWIN: '' });
 
 // ---------- villes lointaines sur les côtes d'en face (décor, inaccessibles) ----------
@@ -431,7 +464,7 @@ scene.add(ground);
 const walkM = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), groundMatOf(true), WALKS.length); walkM.frustumCulled = false;
 WALKS.forEach((b, i) => walkM.setMatrixAt(i, new THREE.Matrix4().compose(new V3().addVectors(b.min, b.max).multiplyScalar(.5), new THREE.Quaternion(), new V3().subVectors(b.max, b.min))));
 scene.add(walkM);
-const floorY = (x, z) => WALKS.some(b => x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z) ? CURB : 0;
+const floorY = (x, z) => WALKS.some(b => x > b.min.x && x < b.max.x && z > b.min.z && z < b.max.z) ? CURB : placeH(x, z);
 
 // sky
 const sky = new THREE.Mesh(new THREE.SphereGeometry(3000, 32, 16), new THREE.ShaderMaterial({

@@ -210,14 +210,22 @@ for (const rd of ROADS) for (const d of [1, -1]) for (const velo of [true, false
   for (let k = 1; k < L.length; k++) L[k].s = Math.max(L[k].s, L[k - 1].s + (L[k].dim.L + L[k - 1].dim.L) / 2 + 3);
   for (let k = L.length - 1, m = RL; k >= 0; k--) { L[k].s = Math.min(L[k].s, m); if (k) m = L[k].s - (L[k].dim.L + L[k - 1].dim.L) / 2 - 3; }
 }
+// place d'un véhicule sur sa file, et sa direction (angle rendu). À Miaou Square, il s'écarte pour contourner la place comme à un rond-point :
+// l'écart monte et redescend en douceur ; les vélos, déjà côté trottoir, ne s'écartent qu'une fois passé l'angle
+const GIRO = { ecart: 3.4, auto: 14, velo: 8.5 };
+function voiePos(cr, out) {
+  const z = cr.rd.ax === 'z', u = cr.s - (z ? SQUARE.z : SQUARE.x), l = cr.kind === 'velo' ? GIRO.velo : GIRO.auto; let e = 0, pente = 0;
+  if (Math.abs(u) < l && cr.rd.c === (z ? SQUARE.x : SQUARE.z)) { const c = Math.cos(Math.PI / 2 * u / l); e = GIRO.ecart * c * c; pente = -GIRO.ecart * Math.PI / 2 / l * Math.sin(Math.PI * u / l); }
+  const lane = cr.d * (cr.voie + e);
+  if (z) { out.set(cr.rd.c - lane, 0, cr.s); return Math.atan2(-pente, cr.d); }
+  out.set(cr.s, 0, cr.rd.c + lane); return Math.atan2(cr.d, pente);
+}
 function updateCars(dt) {
   vehiculesDebut();
   cars.forEach((cr, i) => {
     cr.s += cr.d * cr.sp * dt * (cr.go ?? 1); // go : freinage quand le héros est devant (13e-ville-reagit.js)
     if (cr.s > RL || cr.s < -RL) { cr.d = -cr.d; cr.s = Math.max(-RL, Math.min(RL, cr.s)); } // demi-tour au bout de l'île
-    const lane = cr.d * cr.voie, along = cr.rd.ax;
-    QT.setFromAxisAngle(Y, along === 'z' ? (cr.d > 0 ? 0 : Math.PI) : (cr.d > 0 ? Math.PI / 2 : -Math.PI / 2));
-    if (along === 'z') PO.set(cr.rd.c - lane, 0, cr.s); else PO.set(cr.s, 0, cr.rd.c + lane);
+    QT.setFromAxisAngle(Y, voiePos(cr, PO));
     const base = PO.clone();
     cr.x = base.x; cr.z = base.z; cr.q = (cr.q || new THREE.Quaternion()).copy(QT); // (13d s'en sert pour les ombres)
     vehiculePose(cr, base, QT, dt); // modèle 3D (04v)
@@ -538,5 +546,5 @@ function updateCity(dt) {
   beacon.visible = Math.sin(T * 3.2) > .2;
   neonRings.forEach((r, k) => r.material.color.setHSL((.5 + .08 * Math.sin(T * .8 + k)) % 1, 1, .45 + .25 * nightAmt));
   for (const [hH, hM] of clockHands) { hH.rotation.z = -(clockH % 12) / 12 * Math.PI * 2; hM.rotation.z = -(clockH % 1) * Math.PI * 2; }
-  updateCars(dt); updatePeds(dt); updateBirds(dt); updateRoofs(dt);
+  PLACE.eau.value = T; for (const m of PLACE.nuit) m.emissiveIntensity = .08 + .55 * nightAmt; updateCars(dt); updatePeds(dt); updateBirds(dt); updateRoofs(dt);
 }

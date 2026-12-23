@@ -19,8 +19,10 @@ La version en ligne est toujours la dernière.
 - **Livreurs à vélo** à la place des motos : ils pédalent, casque sur la tête, et posent un pied par terre à l'arrêt.
 - **De vraies enseignes** : 36 commerces tenus par des chats (Miaou Market, Chat-warma, Chat-bille-toi, Miaou-shi…), au-dessus
   des vitrines et sur les façades, éparpillés dans toute la ville.
-- **Miaou Square** : un carrefour couvert de vingt écrans géants, au nord-est du départ. Le chat y est la vedette de toutes
-  sortes de publicités.
+- **Miaou Square** : un carrefour couvert de vingt écrans géants, tous différents, au nord-est du départ. Au milieu, une
+  place à marches avec sa fontaine et son chat ailé en statue dorée ; les véhicules la contournent.
+- **Quatre ponts suspendus refaits** : pylônes nervurés sur leurs piles, câbles ancrés sur chaque rive, chaussée marquée,
+  trottoirs, garde-corps, lampadaires, et un nom pour chacun.
 - **Vrais klaxons**, différents selon les véhicules, et une sonnette pour les vélos.
 - **Passants, pigeons et chiens en 3D** : six passants différents dans les rues, sur les toits et au parc ; des pigeons
   qui picorent, s'envolent et reviennent ; des labradors et des corgis.
