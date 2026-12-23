@@ -2,7 +2,7 @@
 
 | | Quoi | État |
 |---|---|---|
-| 🚶 | **Passants** | six types en formes simples aujourd'hui ; de nouveaux modèles 3D sont prévus, en gardant leurs réactions (doigt pointé, photo, esquive, chute) |
+| 🐦 | **Nouveaux modèles 3D** | les six passants, les pigeons et les chiens (labrador, corgi) sont faits ; ensuite véhicules, mobilier de rue et objets des toits |
 | 🧪 | **Contrôle automatique** | vérifier les mouvements du chat après chaque changement, avec le programme du banc d'essai |
 
 ## Déjà fait

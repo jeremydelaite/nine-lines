@@ -83,7 +83,7 @@ Le jeu est **jouable du début à la fin** et encore en développement.
 
 **Prévu**
 
-- 🚶 De nouveaux **passants** en 3D, plus détaillés.
+- 🐦 De nouveaux **modèles 3D** : véhicules, mobilier de rue.
 
 Le suivi détaillé est dans [la feuille de route](docs/feuille-de-route.md).
 
@@ -112,6 +112,8 @@ Les fichiers de `src/js/` sont assemblés dans l'ordre de leur numéro et partag
 | `04` | formes simples du héros, qui pilotent le modèle 3D |
 | `04a`, `04a2` | données compressées du modèle 3D (fichier généré), et leur lecture |
 | `04b` – `04e` | le chat : poses, allures, mimiques, figures |
+| `04p`, `04q` | passants en 3D : données (fichiers générés), et leur animation |
+| `04r`, `04s`, `04t` | pigeons et chiens en 3D : données (fichiers générés), animation des pigeons, animation des chiens |
 | `05`, `06` | anneaux, rendu bande dessinée |
 | `07`, `07b` | bruitages (fichiers générés) |
 | `08` – `09b` | sons et musique, composée en direct par le jeu |
@@ -133,5 +135,5 @@ Les fichiers d'origine du modèle 3D et des enregistrements ne sont pas dans le 
 partager, mais **toute utilisation commerciale est interdite**. Les détails sont dans [NOTICE.md](NOTICE.md).
 
 - Moteur 3D : [three.js](https://threejs.org).
-- Chat : modèle créé avec [Meshy](https://www.meshy.ai), animations Meshy, Blender et code.
+- Chat, passants, pigeons et chiens : modèles créés avec [Meshy](https://www.meshy.ai), animations Meshy, Blender et code.
 - Bruits de pas : LewisEmmott5 et IENBA sur [Freesound](https://freesound.org) (CC0). Autres bruitages générés avec earshot.

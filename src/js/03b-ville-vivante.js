@@ -253,15 +253,23 @@ for (let i = -N; i <= N; i++) for (let j = -N; j <= N; j++) {
   const n = 3 + Math.floor(rnd() * 3);
   for (let k = 0; k < n; k++) peds.push({ cx: i * P, cz: j * P, u: rnd() * PER, sp: vrnd(1.2, 2) * (rnd() < .5 ? 1 : -1), ph: rnd() * 6, c: CAR_C[Math.floor(rnd() * CAR_C.length)], skin: new THREE.Color().setHSL(vrnd(.05, .1), .45, vrnd(.3, .75)) });
 }
+// des passants en plus, tirés à part pour ne pas changer le reste de la ville
+// plus : passants ajoutés par pâté ; loin : au-delà, on ne les dessine plus ; chiens : part des passants qui promènent le leur ; evite : distance où ils se contournent
+const FOULE = { plus: 18, loin: 340, chiens: .11, evite: 45 };
+{
+  let sd = 4177; const r = () => (sd = sd * 48271 % 2147483647) / 2147483647, L = new Map(); for (const pd of peds) L.set(pd.cx + ',' + pd.cz, [pd.cx, pd.cz]);
+  for (const [cx, cz] of L.values()) for (let k = 0; k < FOULE.plus; k++) peds.push({ cx, cz, u: (k + r()) / FOULE.plus * PER, sp: r() < .5 ? 1 : -1, ph: r() * 6 });
+  const G = new Map(); peds.forEach((pd, i) => { const k = pd.cx + ',' + pd.cz; if (!G.has(k)) G.set(k, []); G.get(k).push(pd); pd.gr = G.get(k); pd.rg = i; });
+}
 // six types de passants, d'après les planches de référence (ref/) : livreur, cadre, mamie, ado, ouvrier, joggeuse.
 // Tout est instancié (une poignée d'appels de dessin pour le millier de passants) ; chaque pièce suit la racine du passant.
-const PED_T = [
-  { top: '#2fc4c8', low: '#3b404c', shoe: '#2fa0a8', hair: ['#1a1210', '#2b1a12'], sp: [1.6, 2.2] },                 // livreur : casque, sacoche
-  { top: '#1f2a4a', low: '#5b5f68', shoe: '#6a3a22', hair: ['#2a2018', '#3a3530', '#141018'], sp: [1.4, 1.9] },       // cadre : manteau long, cravate, attaché-case
-  { top: '#6b8a3a', low: '#b9a07c', shoe: '#6a4228', hair: ['#d4d4da', '#b8b8c0'], sp: [.75, 1.05], stoop: .12 },     // mamie : gilet vert, canne, cabas
-  { top: '#efe4cc', low: '#3f66a8', shoe: '#f2f2f2', hair: ['#141018', '#2a1a10'], sp: [1.3, 1.8] },                  // ado : sweat crème, doudoune orange, casque audio
-  { top: '#3a3a42', low: '#3a5f9a', shoe: '#7a5230', hair: ['#2a1a10', '#141018'], sp: [1.2, 1.6] },                  // ouvrier : gilet fluo, casque de chantier
-  { top: '#e0459a', low: '#1f2238', shoe: '#e07a9a', hair: ['#2a1810', '#141018', '#5a3418'], sp: [3.2, 4.2], run: true }, // joggeuse : bandeau, queue de cheval
+const PED_T = [ // vitesse de marche ; stoop : dos penché ; run : il court
+  { sp: [1.6, 2.2] },              // livreur
+  { sp: [1.4, 1.9] },              // cadre
+  { sp: [.75, 1.05], stoop: .12 }, // mamie
+  { sp: [1.3, 1.8] },              // ado
+  { sp: [1.2, 1.6] },              // ouvrier
+  { sp: [3.2, 4.2], run: true },   // joggeuse
 ];
 let pedSeed = 9173; const pedRnd = () => (pedSeed = (pedSeed * 16807) % 2147483647) / 2147483647; // à part : ne décale pas le reste de la ville
 const PED_BY = PED_T.map(() => []);
@@ -269,95 +277,23 @@ for (const pd of peds) {
   const t = pd.t = Math.floor(pedRnd() * PED_T.length), T0 = PED_T[t];
   pd.ti = PED_BY[t].length; PED_BY[t].push(pd);
   pd.sp = Math.sign(pd.sp) * (T0.sp[0] + pedRnd() * (T0.sp[1] - T0.sp[0]));
-  const jit = (hex, a) => { const c = new THREE.Color(hex), h = {}; c.getHSL(h); return c.setHSL(h.h + (pedRnd() - .5) * a, h.s, Math.min(.95, Math.max(.05, h.l + (pedRnd() - .5) * a))); };
-  pd.cTop = jit(T0.top, .08); pd.cLow = jit(T0.low, .08); pd.cShoe = new THREE.Color(T0.shoe);
-  pd.cHair = new THREE.Color(T0.hair[Math.floor(pedRnd() * T0.hair.length)]);
   pd.skin = new THREE.Color().setHSL(.05 + pedRnd() * .05, .42, .24 + pedRnd() * .52);
   pd.hs = .93 + pedRnd() * .13; // taille
 }
-const pedNP = peds.length, pedS = new V3(1.2, 1.2, 1.2); // pedS : taille des habitants des toits
 const pedInst = (geo, n, ink = 0) => { const I = inst(geo, toon(0xffffff), Math.max(1, n), ink); I.ink = ink; return I; };
-const pedBody = pedInst(new THREE.CapsuleGeometry(.26, .48, 3, 8), pedNP, 1.12);           // buste (13d s'en sert pour les ombres)
-const pedHead = pedInst(new THREE.SphereGeometry(.2, 10, 8), pedNP, 1.12);
-const pedHair = pedInst(new THREE.SphereGeometry(.215, 10, 6, 0, Math.PI * 2, 0, Math.PI * .55), pedNP);
-const pedLeg = pedInst(new THREE.CapsuleGeometry(.11, .74, 2, 6), pedNP * 2, 1.18);
-const pedArm = pedInst(new THREE.CapsuleGeometry(.08, .52, 2, 6), pedNP * 2, 1.2);
-const pedShoe = pedInst(new THREE.BoxGeometry(.2, .12, .34), pedNP * 2);
-const pedNT = t => PED_BY[t].length;
 // le téléphone des passants qui photographient le chat, et son flash
-const pedPhone = pedInst(new THREE.BoxGeometry(.16, .28, .03), pedNP);
-const pedFlash = inst(new THREE.SphereGeometry(.5, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), pedNP, 0);
+const PHOTOS = 40; // téléphones visibles en même temps, au plus
+const pedPhone = pedInst(new THREE.BoxGeometry(.16, .28, .03), PHOTOS);
+const pedFlash = inst(new THREE.SphereGeometry(.5, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }), PHOTOS, 0);
 const PH_C = new THREE.Color('#1c1a24'), PLH = new V3(), PLD2 = new V3();
 // --- chiens : quelques passants promènent le leur ; il aboie et sautille quand le chat passe près de lui ---
-const DOG_C = ['#c8925a', '#3a2e28', '#f2efe8', '#8a5a32', '#d9c39a', '#5a5a62'].map(c => new THREE.Color(c));
 const DOGS = [];
-for (const pd of peds) if (pd.t !== 5 && pedRnd() < .035) DOGS.push({ pd, c: DOG_C[Math.floor(pedRnd() * DOG_C.length)], s: .8 + pedRnd() * .55, ph: pedRnd() * 6, bk: 0, barkT: pedRnd() * 2, hop: 0 });
-const DN_ = DOGS.length;
-const dogBody = pedInst(new THREE.CapsuleGeometry(.17, .42, 3, 8), DN_, 1.14), dogHead = pedInst(new THREE.SphereGeometry(.15, 10, 8), DN_, 1.14);
-const dogSnout = pedInst(new THREE.BoxGeometry(.13, .1, .16), DN_, 1.15), dogNose = pedInst(new THREE.SphereGeometry(.035, 6, 4), DN_);
-const dogEar = pedInst(new THREE.BoxGeometry(.07, .16, .1), DN_ * 2, 1.2), dogLeg = pedInst(new THREE.CapsuleGeometry(.045, .2, 2, 5), DN_ * 4, 1.25);
-const dogTail = pedInst(new THREE.ConeGeometry(.045, .3, 5), DN_, 1.2);
-const DOG_K = new THREE.Color('#141018'), DQ = new THREE.Quaternion(), DQ2 = new THREE.Quaternion(), DLD = new V3(), DPO = new V3(), DSC = new V3();
-function updateDogs(dt) {
-  const cp = camera.position;
-  DOGS.forEach((g, i) => {
-    const o = g.pd, fx = Math.sin(o.yaw || 0), fz = Math.cos(o.yaw || 0);
-    // il marche à côté de son maître, un peu devant (en laisse)
-    const tx = o.x + fz * .8 + fx * .5, tz = o.z - fx * .8 + fz * .5;
-    if (g.x === undefined) { g.x = tx; g.z = tz; g.yaw = o.yaw || 0; }
-    const mx = tx - g.x, mz = tz - g.z, md = Math.hypot(mx, mz);
-    g.x += mx * Math.min(1, dt * 6); g.z += mz * Math.min(1, dt * 6);
-    // le chat est là : il se tourne vers lui, sautille et aboie
-    const dx = p.x - g.x, dz = p.z - g.z, dh = Math.hypot(dx, dz);
-    const sees = mode === 'play' && dh < 16 && p.y < 9 && !o.fallT;
-    g.bk += ((sees ? 1 : 0) - g.bk) * Math.min(1, dt * 5);
-    let yw = md > .02 ? Math.atan2(mx, mz) : g.yaw;
-    if (g.bk > .01) { let d = Math.atan2(dx, dz) - yw; d = Math.atan2(Math.sin(d), Math.cos(d)); yw += d * g.bk; }
-    let dy = yw - g.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); g.yaw += dy * Math.min(1, dt * 8);
-    if (sees && (g.barkT -= dt) < 0) { g.barkT = .9 + Math.random() * .9; g.hop = .35; sfx.bark(Math.hypot(g.x - cp.x, g.z - cp.z)); if (Math.random() < .25) popAtHero('OUAF!', 'pk'); }
-    g.hop = Math.max(0, g.hop - dt);
-    const hopY = g.hop > 0 ? Math.sin(g.hop / .35 * Math.PI) * .25 : 0;
-    const walk = Math.min(1, md * 8 + Math.abs(o.sp || 0) * .5 * (1 - g.bk));
-    g.ph += dt * 13 * walk;
-    // loin : on ne recalcule qu'une image sur trois
-    if ((g.x - cp.x) ** 2 + (g.z - cp.z) ** 2 > 140 * 140 && (i + pedFrame) % 3) return;
-    DQ.setFromAxisAngle(Y, g.yaw); PRM.compose(DPO.set(g.x, CURB + hopY, g.z), DQ, DSC.setScalar(g.s));
-    DQ2.setFromAxisAngle(XAX, Math.PI / 2); pPart(dogBody, i, 0, .42, 0, DQ2, 1, 1, 1, g.c);
-    const hy = .62 + (g.bk > .5 ? Math.sin(T * 30) * .015 : 0);
-    pPart(dogHead, i, 0, hy, .36, null, 1, 1, 1, g.c); pPart(dogSnout, i, 0, hy - .04, .5, null, 1, 1, 1, g.c); pPart(dogNose, i, 0, hy - .02, .58, null, 1, 1, 1, DOG_K);
-    for (const sd of [-1, 1]) { DQ2.setFromAxisAngle(new V3(0, 0, 1), sd * (.35 + g.bk * .25)); pPart(dogEar, i * 2 + (sd > 0), sd * .11, hy + .1, .34, DQ2, 1, 1, 1, DOG_K.clone().lerp(g.c, .5)); }
-    let k = 0;
-    for (const zz of [.22, -.22]) for (const sd of [-1, 1]) { // pattes : trot en diagonale
-      const a = Math.sin(g.ph + (zz > 0 ? 0 : Math.PI) + (sd > 0 ? Math.PI : 0)) * .55 * walk;
-      DLD.set(0, -Math.cos(a), Math.sin(a)); pLimb(dogLeg, i * 4 + k++, sd * .1, .34, zz, DLD, .3, g.c);
-    }
-    // queue : remue (beaucoup quand il aboie)
-    DQ2.setFromAxisAngle(XAX, -.7).multiply(QL.setFromAxisAngle(new V3(0, 0, 1), Math.sin(T * (g.bk > .5 ? 22 : 9)) * .5));
-    pPart(dogTail, i, 0, .52, -.32, DQ2, 1, 1, 1, g.c);
-  });
-  for (const I of [dogBody, dogHead, dogSnout, dogNose, dogEar, dogLeg, dogTail]) I.done();
-}
-const PACC = { // accessoires, une instance par passant du type
-  helmet: pedInst(new THREE.SphereGeometry(.245, 10, 6, 0, Math.PI * 2, 0, Math.PI * .5), pedNT(0), 1.1), bag: pedInst(new THREE.BoxGeometry(.38, .42, .18), pedNT(0), 1.1),
-  coat: pedInst(new THREE.CylinderGeometry(.27, .33, .62, 8), pedNT(1), 1.1), tie: pedInst(new THREE.BoxGeometry(.07, .34, .03), pedNT(1)), case: pedInst(new THREE.BoxGeometry(.38, .28, .1), pedNT(1), 1.12),
-  cane: pedInst(new THREE.CylinderGeometry(.025, .025, 1, 5), pedNT(2)), tote: pedInst(new THREE.BoxGeometry(.32, .36, .1), pedNT(2), 1.1),
-  vest: pedInst(new THREE.CapsuleGeometry(.29, .34, 3, 8), pedNT(3), 1.1), phones: pedInst(new THREE.TorusGeometry(.15, .04, 5, 12), pedNT(3)),
-  hat: pedInst(new THREE.SphereGeometry(.26, 10, 6, 0, Math.PI * 2, 0, Math.PI * .5), pedNT(4), 1.1), hivis: pedInst(new THREE.CapsuleGeometry(.285, .38, 3, 8), pedNT(4), 1.1), band: pedInst(new THREE.CylinderGeometry(.29, .29, .07, 10), pedNT(4)),
-  headband: pedInst(new THREE.TorusGeometry(.2, .03, 4, 12), pedNT(5)), tail: pedInst(new THREE.ConeGeometry(.07, .36, 6), pedNT(5)),
-};
-const PAC = { helmet: '#25b6b8', bag: '#d8d24a', tie: '#a8242c', case: '#7a4a2a', cane: '#6a4228', tote: '#e8dcbc', vest: '#e8642c', phones: '#8a8a96', hat: '#f2c21a', hivis: '#ff8a1e', band: '#e8f03a', headband: '#ff4f9a' };
-for (const k in PAC) PAC[k] = new THREE.Color(PAC[k]);
+for (const pd of peds) if (pd.t !== 5 && pedRnd() < FOULE.chiens) DOGS.push({ pd }); // (la suite dans 04t-chiens.js)
 const PRM = new THREE.Matrix4(), PLM = new THREE.Matrix4(), PWM = new THREE.Matrix4(), plq = new THREE.Quaternion(), plq2 = new THREE.Quaternion(), plp = new V3(), pls = new V3(), plo = new V3();
 // pose une pièce dans le repère du passant (racine PRM)
 function pPart(I, i, x, y, z, q, sx, sy, sz, col) {
   PLM.compose(plp.set(x, y, z), q || Q0, pls.set(sx, sy, sz)); PWM.multiplyMatrices(PRM, PLM); I.m.setMatrixAt(i, PWM); if (col) I.m.setColorAt(i, col);
   if (I.o) { PLM.compose(plp, q || Q0, pls.multiplyScalar(I.ink)); PWM.multiplyMatrices(PRM, PLM); I.o.setMatrixAt(i, PWM); }
-}
-// membre pendu à un pivot, orienté selon la direction d (repère du passant) ; renvoie le bout dans plo
-function pLimb(I, i, px, py, pz, d, len, col) {
-  plq.setFromUnitVectors(DN, d);
-  pPart(I, i, px + d.x * len / 2, py + d.y * len / 2, pz + d.z * len / 2, plq, 1, 1, 1, col);
-  return plo.set(px + d.x * len, py + d.y * len, pz + d.z * len);
 }
 const PLD = new V3(), PLDR = new V3(), PHP = new V3(), PQI = new THREE.Quaternion();
 const PD = new V3(), QL = new THREE.Quaternion(), XAX = new V3(1, 0, 0), DN = new V3(0, -1, 0);
@@ -372,12 +308,15 @@ function pedAt(pd, out, ec = 0) { // position sur le tour du pâté ; ec : écar
 const TROTTOIR = { files: [34.3, 35.7], large: .9, mur: 32.8, rue: 37, bond: 2.8 };
 peds.forEach((pd, i) => { pd.sw = TROTTOIR.files[pd.sp > 0 ? 1 : 0] + (i * .618) % 1 * TROTTOIR.large; });
 const pedNext = new V3();
-let pedFrame = 0;
+const PASSANT_3D = {}; // modèles 3D des passants, remplis par 04p-*.js (voir 04q)
 function updatePeds(dt) {
-  pedFrame++;
   const cp = camera.position, hsCat = Math.hypot(v.x, v.z);
-  peds.forEach((pd, i) => {
-    pedAt(pd, PO);
+  for (const M of PASSANTS) if (M) M.debut();
+  let nPh = 0;
+  peds.forEach(pd => {
+    // loin de la caméra : il avance, sans être dessiné
+    if (pd.loin = Math.abs(pd.cx - cp.x) > FOULE.loin || Math.abs(pd.cz - cp.z) > FOULE.loin) { pd.u += pd.sp * dt; return; }
+    const ev = pd.ev || 0; pedAt(pd, PO, ev);
     // le héros passe au-dessus (ou file à toute allure) : on s'arrête, on lève la tête et on le montre du doigt
     const dx = p.x - PO.x, dz = p.z - PO.z, dy = p.y - 2, dh = Math.hypot(dx, dz);
     const near = p.y < 4 && dh < 14 && hsCat > 14; // le chat file tout près : il presse le pas
@@ -396,75 +335,44 @@ function updatePeds(dt) {
     pd.dk = (pd.dk || 0) + ((dodge ? 1 : 0) - (pd.dk || 0)) * Math.min(1, dt * (dodge ? 16 : 1.2));
     const wk = pd.watch, go = pd.fallT ? 0 : (1 - wk) * (1 - pk), TY = PED_T[pd.t];
     pd.u += pd.sp * dt * (near ? 2.4 : 1) * go; pd.ph += dt * Math.abs(pd.sp) * (near ? 9 : TY.run ? 2.6 : 5) * go;
-    pedAt(pd, PO); pd.u += pd.sp * .2; pedAt(pd, pedNext); pd.u -= pd.sp * .2;
+    if (dh < FOULE.evite) { // il contourne ceux qu'il croise ou dépasse, sans quitter le trottoir
+      let e = 0; for (const o of pd.gr) if (o !== pd && o.x !== undefined) { const l = Math.hypot(o.x - PO.x, o.z - PO.z); if (l < 1.9) e += ((pd.sw + ev - o.sw - (o.ev || 0)) || pd.rg - o.rg) > 0 ? 1.9 - l : l - 1.9; }
+      e = Math.max(32.9 - pd.sw, Math.min(37 - pd.sw, Math.max(-1.6, Math.min(1.6, ev * .9 + e * .5)))); pd.ev = ev + (e - ev) * Math.min(1, dt * 4);
+    }
+    pedAt(pd, PO, ev); pd.u += pd.sp * .2; pedAt(pd, pedNext, ev); pd.u -= pd.sp * .2;
     let yw = Math.atan2(pedNext.x - PO.x, pedNext.z - PO.z);
     { const c = pd.cap === undefined ? yw : pd.cap, d = yw - c; yw = pd.cap = c + Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 6); } // (au coin, il tourne au lieu de pivoter d'un coup)
     const fk = Math.max(wk, pk, pd.dk * .6);
     if (fk > .01) { let dyw = Math.atan2(dx, dz) - yw; dyw = Math.atan2(Math.sin(dyw), Math.cos(dyw)); yw += dyw * fk; }
-    if (pd.dk > .01) pedAt(pd, PO, (pd.dS || 0) * pd.dk); // l'écart
+    if (pd.dk > .01) pedAt(pd, PO, ev + ((pd.dS || 0) - ev) * pd.dk); // l'écart
     QT.setFromAxisAngle(Y, yw);
     pd.x = PO.x; pd.z = PO.z; pd.yaw = yw;
-    // loin de la caméra : la pose n'est recalculée qu'une image sur trois (on ne voit pas la différence)
-    if (!pd.fallT && (pd.x - cp.x) ** 2 + (pd.z - cp.z) ** 2 > 160 * 160 && (i + pedFrame) % 3) return;
+    const M3 = PASSANTS[pd.t];
     let lie = 0;
     if (pd.fallT) { // percuté : à terre un instant, puis il se relève
       pd.fallT = Math.max(0, pd.fallT - dt);
       const k = Math.min(1, pd.fallT * 2); lie = Math.min(1, (2.2 - pd.fallT) * 6) * k;
       QT.multiply(QL.setFromAxisAngle(XAX, -1.45 * lie));
     }
-    const run = TY.run && go > .5, sw = Math.sin(pd.ph) * (run ? .85 : .5) * go * (1 - lie);
-    const bob = Math.abs(Math.sin(pd.ph)) * (run ? .18 : .08) * go;
     if (wk > .01) QT.multiply(QL.setFromAxisAngle(XAX, -.22 * wk)); // penché en arrière, la tête levée
     if (TY.stoop) QT.multiply(QL.setFromAxisAngle(XAX, TY.stoop * (1 - wk)));
-    SC.setScalar(pd.hs); PRM.compose(PO.setY(CURB + bob + .02 - .6 * lie), QT, SC);
-    // jambes, chaussures
-    for (const s of [-1, 1]) {
-      const a = sw * s; PLD.set(0, -Math.cos(a), Math.sin(a));
-      const e = pLimb(pedLeg, i * 2 + (s > 0), s * .13, 1.02, 0, PLD, .9, pd.cLow);
-      pPart(pedShoe, i * 2 + (s > 0), e.x, e.y + .02, e.z + .07, null, 1, 1, 1, pd.cShoe);
+    { // corps, bras et tête d'un coup
+      PO.setY(CURB + .01 + .13 * lie); pd.lie = lie;
+      passantPose(pd, M3, dt, { go: go * (1 - lie), wk, pk, dk: pd.dk || 0, course: TY.run ? (near ? 1 : PASSANT.foulee) : near && go > .5 ? 1 : 0, vite: near ? 2.4 : 1, lie, dx, dy, dz, dist: Math.hypot(PO.x - cp.x, PO.y - cp.y, PO.z - cp.z) });
+      PRM.compose(PO, QT, SC.setScalar(pd.hs));
     }
-    // buste, tête, cheveux
-    pPart(pedBody, i, 0, 1.45, 0, null, 1, 1, .72, pd.cTop);
-    pPart(pedHead, i, 0, 2.08 - .06 * wk, -.08 * wk, null, 1, 1, 1, pd.skin);
-    pPart(pedHair, i, 0, 2.11 - .06 * wk, -.1 * wk, null, 1, 1, 1, pd.cHair);
-    // bras : le gauche balance ; le droit balance, ou montre le héros du doigt
-    const ar = run ? 1.25 : 1; let hand = null;
-    PLD.set(0, -Math.cos(-sw * ar), Math.sin(-sw * ar)).normalize();
-    if (pk > .01) PLD.lerp(PLD2.set(-.32, .25, .9).normalize(), pk); // les deux mains tiennent le téléphone devant le visage
-    if (pd.dk > .01) PLD.lerp(PLD2.set(.45, .88, .1).normalize(), pd.dk); // bras en l'air
-    PLD.normalize(); PLH.copy(pLimb(pedArm, i * 2, .34, 1.8, 0, PLD, .7, pd.cTop));
-    PLDR.set(0, -Math.cos(sw * ar), Math.sin(sw * ar));
-    if (wk > .01) { PQI.copy(QT).invert(); PD.set(dx, dy - .5, dz).normalize().applyQuaternion(PQI); PLDR.lerp(PD, wk); }
-    if (TY.stoop && pk < .5) PLDR.set(0, -.95, .3); // la canne
-    if (pk > .01) PLDR.lerp(PLD2.set(.32, .25, .9).normalize(), pk);
-    if (pd.dk > .01) PLDR.lerp(PLD2.set(-.45, .88, .1).normalize(), pd.dk);
-    PLDR.normalize(); hand = pLimb(pedArm, i * 2 + 1, -.34, 1.8, 0, PLDR, .7, pd.cTop); PHP.copy(hand);
     // téléphone et flash : de temps en temps, clic !
-    if (pk > .01) {
-      PLH.add(PHP).multiplyScalar(.5); pPart(pedPhone, i, PLH.x, PLH.y + .08, PLH.z + .03, null, pk, pk, pk, PH_C);
+    if (pd.flT > 0) pd.flT -= dt;
+    if (pk > .01 && nPh < PHOTOS) {
+      PLH.add(PHP).multiplyScalar(.5); pPart(pedPhone, nPh, PLH.x, PLH.y + .08, PLH.z + .03, null, pk, pk, pk, PH_C);
       if (pk > .95 && !(pd.flT > 0) && Math.random() < dt * 1.1) { pd.flT = .09; sfx.shutter(Math.hypot(PO.x - cp.x, PO.z - cp.z)); }
-    } else pPart(pedPhone, i, 0, 0, 0, null, 0, 0, 0, PH_C);
-    if (pd.flT > 0) { pd.flT -= dt; pPart(pedFlash, i, PLH.x, PLH.y + .12, PLH.z + .12, null, 1, 1, 1); } else pPart(pedFlash, i, 0, 0, 0, null, 0, 0, 0);
-    // accessoires du type
-    const j = pd.ti;
-    if (pd.t === 0) { pPart(PACC.helmet, j, 0, 2.13, 0, null, 1, 1, 1, PAC.helmet); pPart(PACC.bag, j, 0, 1.45, -.3, null, 1, 1, 1, PAC.bag); }
-    else if (pd.t === 1) {
-      pPart(PACC.coat, j, 0, .98, 0, null, 1, 1, .78, pd.cTop); pPart(PACC.tie, j, 0, 1.6, .2, null, 1, 1, 1, PAC.tie);
-      pPart(PACC.case, j, PHP.x, PHP.y - .16, PHP.z, null, 1, 1, 1, PAC.case);
-    } else if (pd.t === 2) {
-      pPart(PACC.cane, j, PHP.x, PHP.y - .5, PHP.z + .05, null, 1, 1, 1, PAC.cane); pPart(PACC.tote, j, .42, 1.25, 0, null, 1, 1, 1, PAC.tote);
-    } else if (pd.t === 3) {
-      pPart(PACC.vest, j, 0, 1.47, 0, null, 1, 1, .74, PAC.vest); plq2.setFromAxisAngle(XAX, Math.PI / 2); pPart(PACC.phones, j, 0, 1.9, .02, plq2, 1, 1, 1, PAC.phones);
-    } else if (pd.t === 4) {
-      pPart(PACC.hat, j, 0, 2.15, 0, null, 1.05, 1, 1.1, PAC.hat); pPart(PACC.hivis, j, 0, 1.47, 0, null, 1, 1, .74, PAC.hivis); pPart(PACC.band, j, 0, 1.55, 0, null, 1, 1, .74, PAC.band);
-    } else {
-      plq2.setFromAxisAngle(XAX, Math.PI / 2); pPart(PACC.headband, j, 0, 2.13, 0, plq2, 1, 1, 1, PAC.headband);
-      plq2.setFromAxisAngle(XAX, 2.6 + Math.sin(pd.ph * 2) * .25 * go); pPart(PACC.tail, j, 0, 2.12, -.27, plq2, 1, 1, 1, pd.cHair); // queue de cheval qui balance
+      const fl = pd.flT > 0 ? 1 : 0; pPart(pedFlash, nPh++, PLH.x, PLH.y + .12, PLH.z + .12, null, fl, fl, fl);
     }
   });
-  for (const I of [pedBody, pedHead, pedHair, pedLeg, pedArm, pedShoe, pedPhone, pedFlash]) I.done();
+  habitantsToits(dt); // (04q : ils se dessinent avec les passants)
+  for (const M of PASSANTS) if (M) M.fin();
+  pedPhone.m.count = pedFlash.m.count = nPh; pedPhone.done(); pedFlash.done();
   updateDogs(dt);
-  for (const k in PACC) PACC[k].done();
 }
 
 // ===== toits =====
@@ -523,8 +431,6 @@ fillRoof(new THREE.CylinderGeometry(.12, .2, 1, 5), toon(0x3a3458), RP.ant, 0, (
 const antLights = fillRoof(new THREE.SphereGeometry(.35, 6, 4), new THREE.MeshBasicMaterial({ color: 0xff2a3a }), RP.ant, 0, (r, P_) => P_.set(r[0], r[1] + r[3], r[2]));
 fillRoof(new THREE.BoxGeometry(2.4, .12, 3.4), toon(0x2b3f8f), RP.sol, 0, (r, P_, q) => { P_.set(r[0], r[1], r[2]); q.setFromAxisAngle(new V3(1, 0, 0), -.45); });
 fillRoof(new THREE.BoxGeometry(4, .6, 4), toon(0x4f9a5a), RP.garden, 1.05, (r, P_) => P_.set(r[0], r[1], r[2]));
-const folkBody = inst(new THREE.CapsuleGeometry(.36, .8, 3, 8), toon(0xffffff), Math.max(1, RP.folk.length), 1.15);
-const folkHead = inst(new THREE.SphereGeometry(.3, 8, 6), toon(0xffffff), Math.max(1, RP.folk.length), 1.15);
 const SKIN = new THREE.Color('#f1c9a5');
 function updateRoofs(dt) {
   // ventilateurs : seulement ceux qui sont proches (le reste ne se voit pas tourner de loin)
@@ -534,16 +440,6 @@ function updateRoofs(dt) {
   });
   roofFans.done();
   antLights.m.visible = Math.sin(T * 2.4) > 0 && nightAmt > .3; // feux d'obstacle : la nuit, clignotants
-  // habitants des toits : ils regardent la ville et se balancent un peu ; ils se retournent vers le héros s'il passe
-  RP.folk.forEach((f, i) => {
-    const d = Math.hypot(p.x - f.x, p.z - f.z), look = d < 25 && Math.abs(p.y - f.y) < 15;
-    const ta = look ? Math.atan2(p.x - f.x, p.z - f.z) : f.a + Math.sin(T * .2 + f.ph) * .6;
-    f.cur = f.cur === undefined ? ta : f.cur + Math.atan2(Math.sin(ta - f.cur), Math.cos(ta - f.cur)) * Math.min(1, dt * 4);
-    QT.setFromAxisAngle(Y, f.cur); const bob = look ? Math.abs(Math.sin(T * 9 + f.ph)) * .35 : Math.sin(T * 1.3 + f.ph) * .04; // il saute de joie
-    folkBody.set(i, PO.set(f.x, f.y + 1.15 + bob, f.z), QT, pedS, f.c); folkHead.set(i, PO.set(f.x, f.y + 2.35 + bob, f.z), QT, pedS, SKIN);
-  });
-  if (!RP.folk.length) folkBody.m.count = folkHead.m.count = 0;
-  folkBody.done(); folkHead.done();
 }
 
 // ===== points d'accroche en plus =====
@@ -587,41 +483,28 @@ const flocks = [];
     flocks.push({ home, st: 'perch', t: 0, pos: home.map(h => h.clone()), vel: home.map(() => new V3()), ph: home.map(() => fr() * 6) });
   }
 }
-const NB = flocks.length * 7;
-const birdBody = inst(new THREE.SphereGeometry(.32, 7, 5), toon(0x8a86b0), NB, 1.25);
-const wingGeo = new THREE.BoxGeometry(.9, .06, .38); wingGeo.translate(.45, 0, 0);
-const wingL = inst(wingGeo, toon(0x6d6898), NB), wingR = inst(wingGeo, toon(0x6d6898), NB);
-const birdS = new V3(1, .8, 1.4), wingS = new V3(1, 1, 1), ZERO = new V3(0, 0, 0), QW = new THREE.Quaternion();
-function updateBirds(dt) {
-  let b = 0;
-  for (const fl of flocks) {
-    const c = fl.home[0], d = Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z);
-    fl.t += dt;
-    if (fl.st === 'perch' && d < (c.y < 1 ? 14 : 20) && mode === 'play') {
-      fl.st = 'fly'; fl.t = 0;
-      play('envol', Math.max(.15, .8 * (1 - d / 30)), vary(.08));
-      fl.vel.forEach((v0, j) => { v0.set(fl.pos[j].x - p.x, 0, fl.pos[j].z - p.z).normalize().multiplyScalar(vrnd(6, 10)); v0.y = vrnd(5, 9); });
-    } else if (fl.st === 'fly' && fl.t > 9) { fl.st = 'gone'; fl.t = 0; }
-    else if (fl.st === 'gone' && fl.t > 20 && d > 70) { fl.st = 'perch'; fl.home.forEach((h, j) => fl.pos[j].copy(h)); }
-    fl.pos.forEach((bp, j) => {
-      let flap = 0, yaw = fl.ph[j];
-      if (fl.st === 'fly') {
-        const v0 = fl.vel[j]; v0.y += dt * 1.5; v0.x += Math.sin(T * 2 + j) * dt * 3; bp.addScaledVector(v0, dt);
-        flap = Math.sin(T * 26 + j * 1.7); yaw = Math.atan2(v0.x, v0.z);
-      } else if (fl.st === 'perch') {
-        fl.ph[j] += dt * (Math.sin(T * .7 + j) > .8 ? 3 : 0); // petits mouvements de tête
-      }
-      const vis = fl.st !== 'gone';
-      QT.setFromAxisAngle(Y, yaw);
-      birdBody.set(b, bp, QT, vis ? birdS : ZERO);
-      const open = fl.st === 'fly' ? .2 + flap * .9 : -1.35; // ailes repliées le long du corps une fois posé
-      QW.setFromEuler(EU.set(0, yaw - Math.PI / 2, open)); wingL.set(b, bp, QW, vis ? wingS : ZERO);
-      QW.setFromEuler(EU.set(0, yaw + Math.PI / 2, -open)); wingR.set(b, bp, QW, vis ? wingS : ZERO);
-      b++;
-    });
+// des groupes en plus, par endroits : quelques coins de rue, le parc, des toits. « chaud » : un coin à pigeons, ils y reviennent vite
+const VOLEES = { rue: 34, parc: 9, toit: 60, chaud: .45, ecart: 26 };
+{
+  let sd = 2027; const fr = () => { sd = sd + 0x6D2B79F5 | 0; let t = Math.imul(sd ^ sd >>> 15, 1 | sd); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  const libre = (x, y, z) => !B.some(b => x > b.min.x - .5 && x < b.max.x + .5 && z > b.min.z - .5 && z < b.max.z + .5 && y < b.max.y && y > b.min.y - 1);
+  const pose = (x, y, z, place) => { // un groupe de 4 à 9 autour de ce point ; place : écarts permis en x et z
+    if (flocks.some(f => Math.hypot(f.home[0].x - x, f.home[0].z - z) < VOLEES.ecart)) return 0;
+    const n = 4 + Math.floor(fr() * 6), home = [];
+    for (let q = 0; q < n * 4 && home.length < n; q++) { const h = new V3(x + (fr() - .5) * place[0], y + .3, z + (fr() - .5) * place[1]); if (libre(h.x, h.y, h.z) && !home.some(k => Math.hypot(k.x - h.x, k.z - h.z) < .75)) home.push(h); }
+    if (home.length < 4) return 0;
+    flocks.push({ home, st: 'perch', t: 0, pos: home.map(h => h.clone()), vel: home.map(() => new V3()), ph: home.map(() => fr() * 6), chaud: fr() < VOLEES.chaud }); return 1;
+  };
+  for (let n = 0, k = 0; n < VOLEES.rue && k < 900; k++) {
+    const cx = (Math.floor(fr() * 11) - 5) * P, cz = (Math.floor(fr() * 11) - 5) * P, o = (fr() < .5 ? -1 : 1) * 35, a = fr() * 60 - 30; // (35 : le milieu du trottoir)
+    if (inPark(cx, cz, 2)) continue;
+    n += fr() < .5 ? pose(cx + a, CURB, cz + o, [7, 1.8]) : pose(cx + o, CURB, cz + a, [1.8, 7]);
   }
-  birdBody.done(); wingL.done(); wingR.done();
+  for (let n = 0, k = 0; n < VOLEES.parc && k < 300; k++) { const x = PARK.x0 + 6 + fr() * (PARK.x1 - PARK.x0 - 12), z = PARK.z0 + 6 + fr() * (PARK.z1 - PARK.z0 - 12); if (Math.hypot(x - PARK.cx, z - PARK.cz) > 33) n += pose(x, 0, z, [7, 7]); }
+  const toits = B.filter(b => !b.bridge && !b.noCol && b.min.y === 0 && b.max.y > 12 && b.max.y < 120 && b.max.x - b.min.x > 14 && b.max.z - b.min.z > 14 && Math.abs(b.min.x) < 560 && Math.abs(b.min.z) < 560);
+  for (let n = 0, k = 0; n < VOLEES.toit && k < 2500 && toits.length; k++) { const b = toits[Math.floor(fr() * toits.length)], x = b.min.x + 5 + fr() * (b.max.x - b.min.x - 10); n += pose(x, b.max.y, fr() < .5 ? b.min.z + 2.4 : b.max.z - 2.4, [8, 3]); }
 }
+const OBJET_3D = {}; // modèles 3D sans squelette (données dans 04r-*.js) ; les pigeons eux-mêmes sont dans 04s-pigeons.js
 
 // ===== cycle jour / nuit =====
 // cycle : crépuscule → nuit → aube → jour → crépuscule (l'heure de départ se choisit dans les options). dayAmt / nightAmt servent aussi aux ambiances sonores.

@@ -48,7 +48,9 @@ function blobs(list) { // list : [x, y, z, sx, sz, rotY, shape] (shape < 0 : ova
 // --- mobiles : voitures, piétons, habitants des toits, héros (relus chaque image dans les matrices des instances)
 const blobCars = blobs(cars.map(() => [0, 0, 0, 1, 1, 0, 0]));
 const blobPeds = blobs(peds.map(() => [0, 0, 0, 1, 1, 0, 0]));
-blobs(RP.folk.map(f => [f.x, f.y + .03, f.z, 1.5, 1.5, 0, 0]));
+const blobPig = blobs(flocks.flatMap(fl => fl.home.map(() => [0, 0, 0, 1, 1, 0, -.9]))); // pigeons posés : trop petits pour l'ombre portée
+const blobFolk = blobs(RP.folk.map(f => [f.x, f.y + .03, f.z, 1.5, 1.5, 0, 0]));
+const blobDogs = blobs(DOGS.map(() => [0, 0, 0, 1, 1, 0, -.9]));
 const BLOB_CHAT = { ventre: .45, patte: 1.3, l: 1.15, L: 2, p: .42 }; // sous le ventre : pâle et allongé ; sous chaque patte : petit et marqué
 const blobHero = blobs([BLOB_CHAT.ventre, ...Array(4).fill(BLOB_CHAT.patte)].map(f => [0, 0, 0, 1, 1, 0, -f]));
 const bM = new THREE.Matrix4(), bQ = new THREE.Quaternion(), bS = new V3(), bP = new V3(), bC = new V3(), bX = new V3(), bZ = new V3();
@@ -61,10 +63,17 @@ function updateBlobs() {
   }
   blobCars.instanceMatrix.needsUpdate = true;
   for (let i = 0; i < peds.length; i++) {
-    pedBody.m.getMatrixAt(i, bM); const e = bM.elements;
-    bP.set(e[12], CURB + .05, e[14]); bS.set(1.6, 1, 1.6); bM.compose(bP, Q0, bS); blobPeds.setMatrixAt(i, bM);
+    const pd = peds[i], al = pd.lie || 0; bP.set((pd.x || 0) - Math.sin(pd.yaw || 0) * 1.1 * al, CURB + .05, (pd.z || 0) - Math.cos(pd.yaw || 0) * 1.1 * al); bS.setScalar(pd.loin ? 0 : 1.6 + .9 * al).setY(1); // (tombé : sous le corps, pas sous les pieds)
+    bM.compose(bP, Q0, bS); blobPeds.setMatrixAt(i, bM);
   }
   blobPeds.instanceMatrix.needsUpdate = true;
+  RP.folk.forEach((f, i) => { bP.set(f.px, f.y + .03, f.pz); bS.setScalar(1.5 - (f.saut || 0)).setY(1); bM.compose(bP, Q0, bS); blobFolk.setMatrixAt(i, bM); }); blobFolk.instanceMatrix.needsUpdate = true;
+  DOGS.forEach((g, i) => { bP.set(g.x || 0, g.libre ? .04 : CURB + .05, g.z || 0); bQ.setFromAxisAngle(Y, g.yaw || 0); bS.set(g.vu ? g.s * 1.1 : 0, 1, g.vu ? g.s * 2.3 : 0); bM.compose(bP, bQ, bS); blobDogs.setMatrixAt(i, bM); }); blobDogs.instanceMatrix.needsUpdate = true;
+  let k = 0;
+  for (const fl of flocks) for (let j = 0; j < fl.home.length; j++) {
+    const h = fl.home[j], o = fl.o[j], vu = fl.st === 'perch' || fl.st === 'retour' && o.sol ? .85 : 0; bP.set(h.x + o.x - Math.sin(o.yaw) * .1, h.y - .3 + .04, h.z + o.z - Math.cos(o.yaw) * .1); bS.set(vu, vu ? 1 : 0, vu); bM.compose(bP, Q0, bS); blobPig.setMatrixAt(k++, bM);
+  }
+  blobPig.instanceMatrix.needsUpdate = true;
   // héros : la tache suit le sol ou le toit juste en dessous ; elle s'élargit et pâlit avec la hauteur
   if ((blobHeroChk = (blobHeroChk + 1) % 2) === 0) blobHeroHit = raycast(p, DOWN, 90, blobB || (blobB = B.filter(b => !b.cable)));
   const h = blobHeroHit;
