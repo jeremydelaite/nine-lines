@@ -361,24 +361,26 @@ function pLimb(I, i, px, py, pz, d, len, col) {
 }
 const PLD = new V3(), PLDR = new V3(), PHP = new V3(), PQI = new THREE.Quaternion();
 const PD = new V3(), QL = new THREE.Quaternion(), XAX = new V3(1, 0, 0), DN = new V3(0, -1, 0);
-function pedAt(pd, out) { // position sur le tour du pâté (un carré de côté 2·SW)
+let pedK = 0; // côté du pâté où se trouve le dernier passant calculé (0 à 3)
+function pedAt(pd, out, ec = 0) { // position sur le tour du pâté ; ec : écart vers la rue (+) ou vers la façade (-)
   let u = ((pd.u % PER) + PER) % PER; const L = SW * 2;
-  if (u < L) return out.set(pd.cx - SW + u, 0, pd.cz - SW); u -= L;
-  if (u < L) return out.set(pd.cx + SW, 0, pd.cz - SW + u); u -= L;
-  if (u < L) return out.set(pd.cx + SW - u, 0, pd.cz + SW); u -= L;
-  return out.set(pd.cx - SW, 0, pd.cz + SW - u);
+  const k = Math.min(3, Math.floor(u / L)), a = (u - k * L - SW) * pd.sw / SW, o = pd.sw + ec; pedK = k;
+  return k === 0 ? out.set(pd.cx + a, 0, pd.cz - o) : k === 1 ? out.set(pd.cx + o, 0, pd.cz + a) : k === 2 ? out.set(pd.cx - a, 0, pd.cz + o) : out.set(pd.cx - o, 0, pd.cz - a);
 }
+// le trottoir va de la façade (32 m du centre du pâté) à la bordure (39 m), arbres et bancs vers 37,6 m. Chaque passant garde sa file :
+// un sens près des façades, l'autre côté rue. Quand il s'écarte du chat, il reste entre « mur » et « rue »
+const TROTTOIR = { files: [34.3, 35.7], large: .9, mur: 32.8, rue: 37, bond: 2.8 };
+peds.forEach((pd, i) => { pd.sw = TROTTOIR.files[pd.sp > 0 ? 1 : 0] + (i * .618) % 1 * TROTTOIR.large; });
 const pedNext = new V3();
 let pedFrame = 0;
 function updatePeds(dt) {
   pedFrame++;
   const cp = camera.position, hsCat = Math.hypot(v.x, v.z);
   peds.forEach((pd, i) => {
-    // un piéton qui voit le héros atterrir tout près presse le pas un moment
-    const near = Math.abs(p.x - pd.cx) < BS && Math.abs(p.z - pd.cz) < BS && p.y < 4;
     pedAt(pd, PO);
     // le héros passe au-dessus (ou file à toute allure) : on s'arrête, on lève la tête et on le montre du doigt
     const dx = p.x - PO.x, dz = p.z - PO.z, dy = p.y - 2, dh = Math.hypot(dx, dz);
+    const near = p.y < 4 && dh < 14 && hsCat > 14; // le chat file tout près : il presse le pas
     const see = mode === 'play' && !pd.fallT && dh < 60 && (p.y > 7 || Math.hypot(v.x, v.z) > 30) && Math.hypot(dh, dy) > 4;
     pd.watch = (pd.watch || 0) + ((see ? 1 : 0) - (pd.watch || 0)) * Math.min(1, dt * (see ? 4 : 1.5));
     // le chat se promène tout près, tranquille : certains sortent leur téléphone et le prennent en photo
@@ -386,19 +388,20 @@ function updatePeds(dt) {
     else if (mode === 'play' && !pd.fallT && p.y < 4 && dh < 13 && dh > 2.5 && hsCat < 9 && Math.random() < dt * .45) { pd.photoD = pd.photoT = 3 + Math.random() * 2.5; }
     const pk = pd.photoT > 0 ? Math.min(1, (pd.photoD - pd.photoT) * 4, pd.photoT * 4) : 0;
     // il fonce droit sur eux : on fait un bond de côté, les bras en l'air
-    const dodge = mode === 'play' && !pd.fallT && p.y < 4 && hsCat > 22 && dh < 8 + hsCat * .12 && (dx * v.x + dz * v.z) < 0;
-    if (dodge && !(pd.dk > .05)) pd.dS = 0; // le côté se choisit plus bas, une fois la direction connue
+    const dodge = mode === 'play' && !pd.fallT && p.y < 4 && hsCat > 22 && dh < 8 + hsCat * .12 && (dx * v.x + dz * v.z) < 0 && Math.abs(dx * v.z - dz * v.x) < 3 * hsCat; // (seulement si le chat passe vraiment près)
+    if (dodge && !(pd.dk > .05)) { // il part du côté opposé au chat, sans entrer dans la façade ni descendre du trottoir
+      const lat = [pd.cz - p.z, p.x - pd.cx, p.z - pd.cz, pd.cx - p.x][pedK], loin = lat - TROTTOIR.mur > TROTTOIR.rue - lat ? TROTTOIR.mur : TROTTOIR.rue;
+      pd.dS = Math.max(-TROTTOIR.bond, Math.min(TROTTOIR.bond, loin - pd.sw)); if (Math.random() < .3) popAtHero(['OUAH!', 'HOLÀ!', 'ATTENTION!'][Math.floor(Math.random() * 3)], 'pk');
+    }
     pd.dk = (pd.dk || 0) + ((dodge ? 1 : 0) - (pd.dk || 0)) * Math.min(1, dt * (dodge ? 16 : 1.2));
     const wk = pd.watch, go = pd.fallT ? 0 : (1 - wk) * (1 - pk), TY = PED_T[pd.t];
     pd.u += pd.sp * dt * (near ? 2.4 : 1) * go; pd.ph += dt * Math.abs(pd.sp) * (near ? 9 : TY.run ? 2.6 : 5) * go;
     pedAt(pd, PO); pd.u += pd.sp * .2; pedAt(pd, pedNext); pd.u -= pd.sp * .2;
     let yw = Math.atan2(pedNext.x - PO.x, pedNext.z - PO.z);
+    { const c = pd.cap === undefined ? yw : pd.cap, d = yw - c; yw = pd.cap = c + Math.atan2(Math.sin(d), Math.cos(d)) * Math.min(1, dt * 6); } // (au coin, il tourne au lieu de pivoter d'un coup)
     const fk = Math.max(wk, pk, pd.dk * .6);
     if (fk > .01) { let dyw = Math.atan2(dx, dz) - yw; dyw = Math.atan2(Math.sin(dyw), Math.cos(dyw)); yw += dyw * fk; }
-    if (pd.dk > .01) { // écart : perpendiculaire au trottoir, du côté opposé au chat
-      if (!pd.dS) { const sd = dx * Math.cos(yw) - dz * Math.sin(yw); pd.dS = sd > 0 ? -1 : 1; if (Math.random() < .3) popAtHero(['OUAH!', 'HOLÀ!', 'ATTENTION!'][Math.floor(Math.random() * 3)], 'pk'); }
-      const o = pd.dS * 2.8 * pd.dk; PO.x += Math.cos(yw) * o; PO.z -= Math.sin(yw) * o;
-    }
+    if (pd.dk > .01) pedAt(pd, PO, (pd.dS || 0) * pd.dk); // l'écart
     QT.setFromAxisAngle(Y, yw);
     pd.x = PO.x; pd.z = PO.z; pd.yaw = yw;
     // loin de la caméra : la pose n'est recalculée qu'une image sur trois (on ne voit pas la différence)

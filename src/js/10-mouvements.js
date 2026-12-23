@@ -159,6 +159,8 @@ function auBord(b, dt, vx, vz) { // vx, vz : vitesse avant le contact (l'arête,
   const k = Math.min(1, BORD.retour * dt / h); p.x -= ox * k; p.z -= oz * k; p.y = b.max.y + R; v.set(vx, 0, vz); rattB = b; rattT = T; // rattrapé
 }
 const DOWN_B = new V3(0, -1, 0);
+// départ de la grimpe depuis le sol : hauteur minimale du mur (en dessous, il l'enjambe), à quel point il faut lui faire face, délais (s)
+const MUR_SOL = { haut: 3, face: .6, galop: .03, marche: .25 }; let murT = 0;
 // contre un grand mur, au sol, le chat prend sa vraie forme (étroit sur les côtés, long devant et derrière) : il longe les façades de près.
 // En l'air ou sur la façade, il retrouve peu à peu sa sphère. k : 1 = sa forme, 0 = la sphère ; cote : demi-largeur ; vite : retour (par s)
 const CORPS = { k: 0, cote: .32, vite: 6, n: new V3(), serre: false };
@@ -765,6 +767,10 @@ function step(dt) {
     // marche arrière : S seul au sol, on recule sans se retourner (plus lentement)
     backWalk = false; // (un chat ne marche pas à reculons : S le fait se retourner)
     if (grounded || anchor || wallN) backAir = false; // après un salto arrière, on reste face à la caméra jusqu'à se poser
+    // au sol contre un immeuble : avancer vers lui suffit pour y grimper (tout de suite en galopant, après un court instant en marchant)
+    const versMur = grounded && wallN && wallB && !wallB.guard && !groundMover && !sliding && !anchor && !zipHit && !sling && !fvault && !chJ && !keys.KeyC && T - wallJumpT > .3 && wallB.max.y - (p.y - R) > MUR_SOL.haut && wish.dot(wallN) < -MUR_SOL.face;
+    murT = versMur ? murT + dt : 0;
+    if (murT > (sprint ? MUR_SOL.galop : MUR_SOL.marche)) { grounded = false; murT = 0; v.y = Math.max(v.y, sprint ? 28 : 16); sfx.jump(); }
     // course latérale : en l'air contre un mur, se diriger le long du mur fait courir dessus
     wallRun = 0;
     if (wallN && !grounded && !anchor && T - wallJumpT > .3) { // juste après un saut du mur, on ne se recolle pas
